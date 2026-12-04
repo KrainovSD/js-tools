@@ -6,3 +6,4 @@ export * from "./random-string";
 export * from "./save-dispatch";
 export * from "./overlap-mark";
 export * from "./normalize-link-url";
+export * from "./move-line";

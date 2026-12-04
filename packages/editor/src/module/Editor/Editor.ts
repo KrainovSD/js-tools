@@ -30,7 +30,7 @@ import {
   setSearchEffect,
 } from "@/extensions/search";
 import { NewVim, type VimGetter } from "@/extensions/vim";
-import { saveDispatch } from "@/lib/utils";
+import { moveLineDown, moveLineUp, saveDispatch } from "@/lib/utils";
 import {
   type CustomKeyMap,
   type EditorOptions,
@@ -282,6 +282,7 @@ export class Editor {
         return true;
       },
     });
+    keyBindings.push({ key: "Alt-j", run: moveLineDown }, { key: "Alt-k", run: moveLineUp });
     if (this.keymaps?.onEscape) {
       const onEscape = this.keymaps.onEscape;
       keyBindings.push({

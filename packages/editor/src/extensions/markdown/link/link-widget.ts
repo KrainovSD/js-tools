@@ -1,9 +1,9 @@
-import { EditorView, WidgetType } from "@codemirror/view";
+import { WidgetType } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { normalizeUrl } from "@/lib/utils";
 import { CLASSES } from "../classes-constants";
-import { getHeaderId } from "../header/header-lib";
 import { CODE_OF_HASH } from "../markdown-model";
-import { MarkdownState } from "../markdown-state";
+import { navigateToHeader } from "./link-navigation";
 
 const LINK_NODES: Record<string, AnchorElement | undefined> = {};
 
@@ -92,23 +92,6 @@ export class LinkWidget extends WidgetType {
       anchor.remove();
     };
   }
-}
-
-function navigateToHeader(view: EditorView, link: string, from: number, to: number) {
-  const position = view.state
-    .field(MarkdownState)
-    .getHeaders(view.state, true)
-    .find((h) => h.id === getHeaderId(link))?.lineStart;
-  if (position == undefined) {
-    view.dispatch({ selection: { anchor: from, head: to }, userEvent: "select" });
-    view.focus();
-    return;
-  }
-  view.dispatch({
-    selection: { anchor: position, head: position },
-    effects: EditorView.scrollIntoView(position, { y: "center" }),
-  });
-  view.focus();
 }
 
 function selectLinkUrl(view: EditorView, link: string, from: number, to: number) {
