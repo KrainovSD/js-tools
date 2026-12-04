@@ -9,6 +9,7 @@
     shallowRef,
   } from "vue";
   import { useDrag, useDrop } from "../../../../hooks";
+  import VTeleport from "../../../Teleport.vue";
   import { ROW_DND_PREFIX } from "../../constants";
   import type { CellInterface, DefaultRow, RowInterface } from "../../types";
   import TableCell from "./TableCell.vue";
@@ -188,11 +189,11 @@
     </template>
     <component :is="CustomRow" v-if="CustomRow" />
   </div>
-  <Teleport v-if="dragging" to="body">
+  <VTeleport v-if="dragging">
     <div :style="[rowGhostStyle, { position: 'absolute', zIndex: 200, pointerEvents: 'none' }]">
       row
     </div>
-  </Teleport>
+  </VTeleport>
 </template>
 
 <style lang="scss">

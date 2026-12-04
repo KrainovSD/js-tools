@@ -35,6 +35,7 @@ import VSwitch from "./Switch.vue";
 import VTabs from "./Tabs.vue";
 import VTag from "./Tag.vue";
 import VTagCheckable from "./TagCheckable.vue";
+import VTeleport from "./Teleport.vue";
 import VText from "./Text.vue";
 import VTextArea from "./TextArea.vue";
 import VTooltip from "./Tooltip.vue";
@@ -109,6 +110,7 @@ export type { ModalProps } from "./Modal.vue";
 export type { TextAreaProps, TextAreaResize } from "./TextArea.vue";
 export type { TagProps, TagSize, TagColor } from "./Tag.vue";
 export type { CheckableProps, TagCheckableValue } from "./TagCheckable.vue";
+export type { TeleportProps } from "./Teleport.vue";
 export type { SkeletonProps, SkeletonType, SkeletonShape, SkeletonSize } from "./Skeleton.vue";
 export type { PopoverProps, PopoverSize } from "./Popover.vue";
 
@@ -164,6 +166,7 @@ export {
   VTextArea,
   VTag,
   VTagCheckable,
+  VTeleport,
   VSkeleton,
   VPopover,
   VEmpty,

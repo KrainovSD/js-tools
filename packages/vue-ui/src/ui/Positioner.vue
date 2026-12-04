@@ -16,6 +16,7 @@
     useTemplateRef,
     watch,
   } from "vue";
+  import VTeleport from "./Teleport.vue";
 
   export type PositionerAnimations = "translate" | "scale" | "scaleY";
 
@@ -267,7 +268,7 @@
 </script>
 
 <template>
-  <Teleport v-if="localOpen" :to="$props.modalRoot ?? 'body'">
+  <VTeleport v-if="localOpen" :to="$props.modalRoot">
     <div
       ref="positioner"
       class="ksd-positioner"
@@ -293,7 +294,7 @@
         <slot></slot>
       </div>
     </div>
-  </Teleport>
+  </VTeleport>
 </template>
 
 <style lang="scss">

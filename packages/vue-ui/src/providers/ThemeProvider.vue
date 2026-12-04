@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string">
   import { IS_BROWSER } from "@krainovsd/js-helpers";
-  import { watch } from "vue";
+  import { computed, provide, watch } from "vue";
+  import { TELEPORT_TARGET_INJECT_TOKEN } from "../constants/tech";
   import { injectThemeStyle } from "../lib";
   import type { ThemeVariableConfig } from "../types";
 
@@ -8,21 +9,20 @@
     theme?: T;
     fontSize?: number;
     themeConfig?: Record<T, ThemeVariableConfig>;
-    targetStyle?: HTMLElement;
+    rootContainer?: HTMLElement;
   };
-
   const props = defineProps<Props>();
-
+  const rootContainer = computed(() => props.rootContainer ?? document.body);
+  provide(TELEPORT_TARGET_INJECT_TOKEN, rootContainer);
   watch(
-    () => [props.theme, props.fontSize, props.targetStyle, props.themeConfig] as const,
-    (state) => {
+    () => [props.theme, props.fontSize, rootContainer.value, props.themeConfig] as const,
+    ([theme, fontSize, target, themeConfig]) => {
       if (!IS_BROWSER) return;
-
       injectThemeStyle({
-        fontSize: state[1],
-        theme: state[0],
-        themeConfig: props.themeConfig,
-        target: props.targetStyle ?? document.documentElement,
+        fontSize,
+        theme,
+        themeConfig,
+        target,
       });
     },
     { immediate: true },

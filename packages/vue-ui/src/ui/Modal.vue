@@ -7,6 +7,7 @@
   import { createInteractiveChildrenController } from "../lib";
   import type { CloseByClickOutsideEvent } from "../types";
   import Button from "./Button.vue";
+  import VTeleport from "./Teleport.vue";
 
   export type ModalProps = {
     header: string;
@@ -213,7 +214,7 @@
     ksd-watcher
   ></span>
   <slot></slot>
-  <Teleport v-if="localOpen" :to="$props.target ?? 'body'">
+  <VTeleport v-if="localOpen" :to="$props.target">
     <div ref="mask" class="ksd-modal__mask" :class="$props.className" :style="maskStyles">
       <div
         ref="modal"
@@ -244,7 +245,7 @@
         </div>
       </div>
     </div>
-  </Teleport>
+  </VTeleport>
 </template>
 
 <style lang="scss">

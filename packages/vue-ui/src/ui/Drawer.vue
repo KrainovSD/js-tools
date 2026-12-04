@@ -8,6 +8,7 @@
   import type { CloseByClickOutsideEvent } from "../types";
   import Button from "./Button.vue";
   import Flex from "./Flex.vue";
+  import VTeleport from "./Teleport.vue";
   import Text from "./Text.vue";
 
   export type DrawerPlacement = "top" | "right" | "bottom" | "left";
@@ -232,7 +233,7 @@
     ksd-watcher
   ></span>
   <slot></slot>
-  <Teleport v-if="localOpen && !props.block" :to="$props.target ?? 'body'">
+  <VTeleport v-if="localOpen && !props.block" :to="$props.target">
     <Flex class="ksd-drawer" :class="[$props.classNameRoot]" :style="commonStyles">
       <Flex v-if="modalMode" ref="mask" class="ksd-drawer__mask" :style="commonStyles"></Flex>
       <Flex
@@ -266,8 +267,8 @@
         </Flex>
       </Flex>
     </Flex>
-  </Teleport>
-  <Teleport v-if="localOpen && props.block" :to="$props.target ?? 'body'">
+  </VTeleport>
+  <VTeleport v-if="localOpen && props.block" :to="$props.target">
     <Flex
       ref="drawer"
       v-bind="$attrs"
@@ -300,7 +301,7 @@
         </Flex>
       </div>
     </Flex>
-  </Teleport>
+  </VTeleport>
 </template>
 
 <style lang="scss">
