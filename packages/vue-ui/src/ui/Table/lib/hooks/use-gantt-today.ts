@@ -1,5 +1,6 @@
 import { dateFormat } from "@krainovsd/js-helpers";
 import { type ComputedRef, type ModelRef, type ShallowRef, computed, ref, watch } from "vue";
+import { useRootContainer } from "../../../../hooks";
 import { extractDragPosition } from "../../../../lib";
 import { MIN_GANTT_TODAY_LEFT } from "../../constants";
 import type { GanttHeaderInfo, GanttViewType } from "../../types";
@@ -25,6 +26,7 @@ type UseGanttTodayOptions = {
 };
 
 export function useGanttToday(opts: UseGanttTodayOptions) {
+  const rootContainer = useRootContainer();
   const dragging = ref(false);
   const initialLeft = computed(() => {
     if (!opts.ganttToday) return 0;
@@ -57,8 +59,8 @@ export function useGanttToday(opts: UseGanttTodayOptions) {
 
     const eventController = new AbortController();
     dragging.value = true;
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
+    rootContainer.value.style.cursor = "col-resize";
+    rootContainer.value.style.userSelect = "none";
     let { clientX: cachedClientX } = extractDragPosition(event);
     let scrollTimer: NodeJS.Timeout | null = null;
 
@@ -188,8 +190,8 @@ export function useGanttToday(opts: UseGanttTodayOptions) {
 
       eventController.abort();
       dragging.value = false;
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
+      rootContainer.value.style.cursor = "";
+      rootContainer.value.style.userSelect = "";
 
       event.preventDefault();
       event.stopPropagation();

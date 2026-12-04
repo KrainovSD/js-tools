@@ -1,4 +1,5 @@
 import { type ComputedRef, ref, shallowRef, watch } from "vue";
+import { useRootContainer } from "../../../../hooks";
 import { extractDragPosition } from "../../../../lib";
 import { MIN_GANTT_PART_WIDTH } from "../../constants";
 
@@ -12,6 +13,7 @@ type UseGanttSplitterOptions = {
 };
 
 export function useGanttSplitter(opts: UseGanttSplitterOptions) {
+  const rootContainer = useRootContainer();
   const sizes = shallowRef([0, 0]);
   const dragging = ref(false);
   let tempSizes = [0, 0];
@@ -47,8 +49,8 @@ export function useGanttSplitter(opts: UseGanttSplitterOptions) {
 
     const eventController = new AbortController();
     dragging.value = true;
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
+    rootContainer.value.style.cursor = "col-resize";
+    rootContainer.value.style.userSelect = "none";
 
     if (!opts.instantSizing.value && opts.ghost.value) {
       opts.ghost.value.style.visibility = "visible";
@@ -67,8 +69,8 @@ export function useGanttSplitter(opts: UseGanttSplitterOptions) {
     function onDragEnd(event: MouseEvent | TouchEvent) {
       eventController.abort();
       dragging.value = false;
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
+      rootContainer.value.style.cursor = "";
+      rootContainer.value.style.userSelect = "";
 
       event.preventDefault();
       event.stopPropagation();

@@ -18,6 +18,7 @@ import {
 } from "../lib";
 import { createDndScrollContainerController } from "../lib/dnd-scroll-container-controller";
 import { DROP_GROUP_ATTRIBUTE, DROP_ID_ATTRIBUTE, DROP_UNIQUE_ID_ATTRIBUTE } from "./use-drop";
+import { useRootContainer } from "./use-root-container";
 
 const DRAG_ID_ATTRIBUTE = "data-drag-id";
 const DRAG_UNIQUE_ID_ATTRIBUTE = "data-drag-unique-id";
@@ -42,6 +43,7 @@ export type UseDragOptions<Meta extends Record<string, unknown>> = {
 type CursorPosition = { x: number; y: number };
 
 export function useDrag<Meta extends Record<string, unknown>>(props: UseDragOptions<Meta>) {
+  const rootContainer = useRootContainer();
   const dragging = ref(false);
   const dragRef = shallowRef<Element | ComponentPublicInstance | null>(null);
   function collectDragRef(node: Element | ComponentPublicInstance | null) {
@@ -95,6 +97,7 @@ export function useDrag<Meta extends Record<string, unknown>>(props: UseDragOpti
           id: props.id.value,
           meta: props.meta?.value,
           uniqueId,
+          rootContainer: rootContainer.value,
         });
         if (dragScrollController) {
           dragScrollController.stopScrollElement();
@@ -169,6 +172,7 @@ export function useDrag<Meta extends Record<string, unknown>>(props: UseDragOpti
 let dragScrollController: ReturnType<typeof createDndScrollContainerController> | undefined;
 let dragGhost: VNode | HTMLElement | undefined;
 let dragGhostContainer: HTMLDivElement | undefined;
+let dragRootContainer: HTMLElement | undefined;
 let dragInfoStart: DragInfo | undefined;
 let dragInfo: DragInfo | undefined;
 let dragOver: string | undefined;
@@ -178,6 +182,7 @@ type HandleDragStartOptions<Meta extends Record<string, unknown>> = {
   uniqueId: string;
   group: string;
   meta: Meta | undefined;
+  rootContainer: HTMLElement;
 };
 
 function handleDragStart<Meta extends Record<string, unknown>>(
@@ -207,6 +212,7 @@ function handleDragStart<Meta extends Record<string, unknown>>(
     opts.uniqueId,
   );
   dragInfoStart = opts;
+  dragRootContainer = opts.rootContainer;
 }
 
 function handleDragMove(
@@ -218,7 +224,7 @@ function handleDragMove(
     dragInfo = dragInfoStart;
     DND_EVENT_BUS.sendMessage(DND_EVENT_BUS_MESSAGE_TYPES.StartDrag, dragInfo, dragInfo.group);
     dragInfoStart = undefined;
-    document.body.classList.add("dragging");
+    (dragRootContainer ?? document.body).classList.add("dragging");
 
     if (dragGhost) {
       /** Render drag ghost element */
@@ -227,7 +233,7 @@ function handleDragMove(
       ghostContainerElement.style.pointerEvents = "none";
       ghostContainerElement.style.zIndex = "1000";
 
-      document.body.appendChild(ghostContainerElement);
+      (dragRootContainer ?? document.body).appendChild(ghostContainerElement);
       if (dragGhost instanceof HTMLElement) {
         dragGhostContainer?.appendChild(dragGhost);
       } else {
@@ -321,8 +327,9 @@ function handleDragMove(
 }
 
 function handleDragEnd(event: TouchEvent | MouseEvent) {
-  document.body.classList.remove("dragging");
+  (dragRootContainer ?? document.body).classList.remove("dragging");
   dragInfoStart = undefined;
+  dragRootContainer = undefined;
   if (dragScrollController) {
     dragScrollController.stopScrollElement();
     dragScrollController = undefined;
