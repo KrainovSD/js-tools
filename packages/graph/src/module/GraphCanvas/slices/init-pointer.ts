@@ -184,6 +184,17 @@ export function initPointer<
     signal: this.eventAbortController.signal,
   });
 
+  /** pointer leave: drop the hover highlight when the pointer exits the
+   * canvas, so a sticky highlight cannot keep the throttled particle
+   * animation running while the pointer is nowhere over the graph. */
+  this.area.addEventListener(
+    "pointerleave",
+    () => {
+      this.animateHighlight(undefined, undefined);
+    },
+    { signal: this.eventAbortController.signal },
+  );
+
   /** dblclick */
   this.area.addEventListener("dblclick", onDoubleClick.bind(this), {
     signal: this.eventAbortController.signal,
