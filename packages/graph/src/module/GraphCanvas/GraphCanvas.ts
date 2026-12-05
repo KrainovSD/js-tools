@@ -781,9 +781,29 @@ export class GraphCanvas<
         current < 0.5 ? 4 * current * current * current : 1 - (-2 * current + 2) ** 3 / 2;
       this.highlightProgress = eased;
 
-      if (t < 1 || positive) {
+      if (t < 1) {
         requestAnimationFrame(animate);
         this.draw();
+      } else if (positive) {
+        // Fade-in finished: keep the highlight state and keep the particles
+        // flowing along highlighted links while the pointer stays over the
+        // node. The stock rAF loop redrew the whole graph at full frame rate
+        // for the entire hover (CPU burn); instead redraw at a throttled rate
+        // — particles advance by a capped frame delta per draw, so a lower
+        // rate only slows the flow, it does not stutter.
+        const frameInterval = 1000 / Math.min(this.graphSettings.maxFps, 30);
+        let lastDraw = performance.now();
+        const keepAnimating = () => {
+          if (controller.signal.aborted || !this.highlightPositive) return;
+          if (!this.highlightedNode && !this.highlightedLink) return;
+          const now = performance.now();
+          if (now - lastDraw >= frameInterval) {
+            lastDraw = now;
+            this.tick();
+          }
+          requestAnimationFrame(keepAnimating);
+        };
+        requestAnimationFrame(keepAnimating);
       } else {
         this.highlightedNode = null;
         this.highlightedLink = null;
