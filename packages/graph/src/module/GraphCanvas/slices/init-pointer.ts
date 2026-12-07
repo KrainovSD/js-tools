@@ -203,4 +203,12 @@ export function initPointer<
   this.area.addEventListener("contextmenu", onRightClick.bind(this), {
     signal: this.eventAbortController.signal,
   });
+
+  this.area.addEventListener(
+    "pointerleave",
+    () => {
+      this.animateHighlight(undefined, undefined);
+    },
+    { signal: this.eventAbortController.signal },
+  );
 }

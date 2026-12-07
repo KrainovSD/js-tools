@@ -781,9 +781,11 @@ export class GraphCanvas<
         current < 0.5 ? 4 * current * current * current : 1 - (-2 * current + 2) ** 3 / 2;
       this.highlightProgress = eased;
 
-      if (t < 1 || positive) {
+      if (t < 1 || (positive && this.linkSettings.particles)) {
         requestAnimationFrame(animate);
         this.draw();
+      } else if (positive) {
+        requestAnimationFrame(animate);
       } else {
         this.highlightedNode = null;
         this.highlightedLink = null;
