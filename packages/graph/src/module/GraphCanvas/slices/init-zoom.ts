@@ -58,6 +58,7 @@ export function initZoom<
           ReturnType<typeof updateNodeCache>
         >(this);
       }
+      this._batchesDirty = true;
       this.tick();
     });
 

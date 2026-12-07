@@ -28,6 +28,7 @@ export function initSimulation<
         ),
       )
       .on("tick", () => {
+        this._batchesDirty = true;
         this.draw();
       })
       .on("end", () => {

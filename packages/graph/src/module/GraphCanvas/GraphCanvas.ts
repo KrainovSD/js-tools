@@ -132,6 +132,8 @@ export class GraphCanvas<
 
   protected _zoomAnimating: boolean = false;
 
+  protected _batchesDirty: boolean = true;
+
   protected _infiniteSimulation: boolean = false;
 
   protected _infiniteSimulationAlpha: number = 0.3;
@@ -384,10 +386,12 @@ export class GraphCanvas<
     this.context = this.area.getContext("2d");
     if (!this.context) throw new Error("couldn't create canvas context");
     this.context.scale(this.dpi, this.dpi);
+    this._batchesDirty = true;
     this.instantDraw();
   };
 
   clearCache = (keys: boolean | GraphCanvasCacheKeys[]) => {
+    this._batchesDirty = true;
     if (keys === true) {
       this.nodeOptionsCache.length = 0;
       this.linkOptionsCache.length = 0;

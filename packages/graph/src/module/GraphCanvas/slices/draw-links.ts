@@ -15,9 +15,8 @@ export function getDrawLink<
   LinkData extends Record<string, unknown>,
 >(
   linkBatch: Record<string, LinkDrawBatch[]>,
-  particleBatch: Record<string, LinkParticleDrawBatch[]>,
   arrowBatch: Record<string, LinkArrowDrawBatch[]>,
-  now: number,
+  highlightedLinkIndexes: number[],
 ) {
   return function drawLink(
     this: GraphCanvas<NodeData, LinkData>,
@@ -190,6 +189,7 @@ export function getDrawLink<
       link._y2 = yEnd;
       link._ax = xEndArrow;
       link._ay = yEndArrow;
+      link._distance = linkDistance;
       linkGroup.push({ curve: false, xStart, yStart, xEnd, yEnd, xControl, yControl });
     } else {
       const position = calculateCurveLinkPositionByNode(
@@ -210,14 +210,6 @@ export function getDrawLink<
       yControl = position.yControl;
       xEndArrow = position.xEndArrow;
       yEndArrow = position.yEndArrow;
-      link._x1 = position.xStart;
-      link._y1 = position.yStart;
-      link._x2 = position.xEnd;
-      link._y2 = position.yEnd;
-      link._cx = position.xControl;
-      link._cy = position.yControl;
-      link._ax = position.xEndArrow;
-      link._ay = position.yEndArrow;
       linkDistance = approximateQuadraticBezierLength(
         position.xStart,
         position.yStart,
@@ -226,48 +218,20 @@ export function getDrawLink<
         position.xEnd,
         position.yEnd,
       );
+      link._x1 = position.xStart;
+      link._y1 = position.yStart;
+      link._x2 = position.xEnd;
+      link._y2 = position.yEnd;
+      link._cx = position.xControl;
+      link._cy = position.yControl;
+      link._ax = position.xEndArrow;
+      link._ay = position.yEndArrow;
+      link._distance = linkDistance;
       linkGroup.push({ curve: true, xStart, yStart, xEnd, yEnd, xControl, yControl });
     }
 
-    /** Particle */
-    if (this.linkSettings.particles && (currentLinkHighlighted || currentNodeHighlighted)) {
-      const speed = (1 / this.linkSettings.particleSpeedByDistance) * (1 + 0.5);
-      if (!this.particles[index]) {
-        const particleCount = Math.max(
-          1,
-          Math.floor(linkDistance / this.linkSettings.particleCountByDistance),
-        );
-        const particles: LinkParticle[] = [];
-        for (let i = 0; i < particleCount; i++) {
-          const particle: LinkParticle = {
-            index: i,
-          };
-          particles.push(particle);
-        }
-        this.particles[index] = particles;
-      }
-      const particleBatchKey = `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
-      particleBatch[particleBatchKey] ??= [];
-      const particleGroup = particleBatch[particleBatchKey];
-      this.particles[index].forEach((particle, _, particles) => {
-        if (!this.context) return;
-        getParticlePosition({
-          distance: linkDistance,
-          particle,
-          totalCount: particles.length,
-          xEnd,
-          xStart,
-          yEnd,
-          yStart,
-          xControl,
-          yControl,
-          speed,
-          now,
-        });
-        if (particle.x != undefined && particle.y != undefined) {
-          particleGroup.push({ x: particle.x, y: particle.y, r: linkOptions.particleRadius });
-        }
-      });
+    if (currentLinkHighlighted || currentNodeHighlighted) {
+      highlightedLinkIndexes.push(index);
     }
 
     /** Arrow */
@@ -297,5 +261,58 @@ export function getDrawLink<
     if (linkOptions.drawExtraLink) {
       linkOptions.drawExtraLink.call(this, link, { ...linkOptions, alpha });
     }
+  };
+}
+
+export function getParticles<
+  NodeData extends Record<string, unknown>,
+  LinkData extends Record<string, unknown>,
+>(particleBatch: Record<string, LinkParticleDrawBatch[]>, now: number) {
+  return function drawParticles(
+    this: GraphCanvas<NodeData, LinkData>,
+    link: LinkInterface<NodeData, LinkData>,
+    index: number,
+  ) {
+    const linkOptions = this.linkOptionsCache[index];
+    if (!link._distance || !linkOptions) {
+      return;
+    }
+    const speed = (1 / this.linkSettings.particleSpeedByDistance) * (1 + 0.5);
+    if (!this.particles[index]) {
+      const particleCount = Math.max(
+        1,
+        Math.floor((link._distance ?? 0) / this.linkSettings.particleCountByDistance),
+      );
+      const particles: LinkParticle[] = [];
+      for (let i = 0; i < particleCount; i++) {
+        const particle: LinkParticle = {
+          index: i,
+        };
+        particles.push(particle);
+      }
+      this.particles[index] = particles;
+    }
+    const particleBatchKey = `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
+    particleBatch[particleBatchKey] ??= [];
+    const particleGroup = particleBatch[particleBatchKey];
+    this.particles[index].forEach((particle, _, particles) => {
+      if (!this.context) return;
+      getParticlePosition({
+        distance: link._distance ?? 0,
+        particle,
+        totalCount: particles.length,
+        xEnd: link._x2 ?? 0,
+        xStart: link._x1 ?? 0,
+        yEnd: link._y2 ?? 0,
+        yStart: link._y1 ?? 0,
+        xControl: link._cx ?? 0,
+        yControl: link._cy ?? 0,
+        speed,
+        now,
+      });
+      if (particle.x != undefined && particle.y != undefined) {
+        particleGroup.push({ x: particle.x, y: particle.y, r: linkOptions.particleRadius });
+      }
+    });
   };
 }

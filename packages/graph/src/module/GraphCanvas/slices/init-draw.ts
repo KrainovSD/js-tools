@@ -9,7 +9,7 @@ import type {
   NodeDrawBatch,
   NodeTextDrawBatch,
 } from "../types";
-import { getDrawLink } from "./draw-links";
+import { getDrawLink, getParticles } from "./draw-links";
 import { getDrawNode } from "./draw-nodes";
 
 const COS_PI_6 = 0.8660254037844386;
@@ -45,6 +45,7 @@ export function initDraw<
   const linkBatch: Record<string, LinkDrawBatch[]> = {};
   const particleBatch: Record<string, LinkParticleDrawBatch[]> = {};
   const arrowBatch: Record<string, LinkArrowDrawBatch[]> = {};
+  const highlightedLinkIndexes: number[] = [];
 
   function draw(this: GraphCanvas<NodeData, LinkData>) {
     if (!this.context) return;
@@ -52,14 +53,16 @@ export function initDraw<
       this.listeners.onDraw.call(this);
       return;
     }
-    clearBatch(nodeBatch);
-    clearBatch(nodeImageBatch);
-    clearNestedBatch(textBatch);
-    deferredNodeDraw.length = 0;
-    deferredTextDraw.length = 0;
-    clearBatch(linkBatch);
+    const steadyHover =
+      (!!this.highlightedNode || !!this.highlightedLink) &&
+      this.highlightPositive &&
+      this.highlightProgress === 1 &&
+      !this.simulationWorking &&
+      !this._zoomAnimating &&
+      !this.isDragging &&
+      !this.isSelecting;
+    const useBatchesCache = steadyHover && !this._batchesDirty;
     clearBatch(particleBatch);
-    clearBatch(arrowBatch);
     const k = this.areaTransform.k;
     const area: Area = {
       left: -this.areaTransform.x / k,
@@ -71,21 +74,39 @@ export function initDraw<
     this.context.clearRect(0, 0, this.width, this.height);
     this.context.translate(this.areaTransform.x, this.areaTransform.y);
     this.context.scale(this.areaTransform.k, this.areaTransform.k);
-    this.nodes.forEach(
-      getDrawNode<NodeData, LinkData>(
-        nodeBatch,
-        nodeImageBatch,
-        textBatch,
-        deferredNodeDraw,
-        deferredTextDraw,
-        area,
-      ),
-      this,
-    );
-    this.links.forEach(
-      getDrawLink<NodeData, LinkData>(linkBatch, particleBatch, arrowBatch, performance.now()),
-      this,
-    );
+    if (!useBatchesCache) {
+      clearBatch(nodeBatch);
+      clearBatch(nodeImageBatch);
+      clearNestedBatch(textBatch);
+      deferredNodeDraw.length = 0;
+      deferredTextDraw.length = 0;
+      clearBatch(linkBatch);
+      clearBatch(arrowBatch);
+      highlightedLinkIndexes.length = 0;
+      this._batchesDirty = !steadyHover;
+      this.nodes.forEach(
+        getDrawNode<NodeData, LinkData>(
+          nodeBatch,
+          nodeImageBatch,
+          textBatch,
+          deferredNodeDraw,
+          deferredTextDraw,
+          area,
+        ),
+        this,
+      );
+      this.links.forEach(
+        getDrawLink<NodeData, LinkData>(linkBatch, arrowBatch, highlightedLinkIndexes),
+        this,
+      );
+    }
+    if (this.linkSettings.particles) {
+      const drawParticles = getParticles<NodeData, LinkData>(particleBatch, performance.now());
+      for (let i = 0; i < highlightedLinkIndexes.length; i++) {
+        const index = highlightedLinkIndexes[i];
+        drawParticles.call(this, this.links[index], index);
+      }
+    }
     const linkKeys = Object.keys(linkBatch);
     for (let i = 0; i < linkKeys.length; i++) {
       const key = linkKeys[i];

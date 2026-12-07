@@ -28,6 +28,7 @@ export interface LinkInterface<
   _ax?: number;
   // y arrow
   _ay?: number;
+  _distance?: number;
 }
 
 export type LinkParticle = {
