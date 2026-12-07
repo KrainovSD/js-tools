@@ -785,7 +785,6 @@ export class GraphCanvas<
         requestAnimationFrame(animate);
         this.draw();
       } else if (positive) {
-        requestAnimationFrame(animate);
       } else {
         this.highlightedNode = null;
         this.highlightedLink = null;
