@@ -98,6 +98,8 @@ export class GraphCanvas<
 
   protected eventAbortController: AbortController;
 
+  protected resizeObserver: ResizeObserver | undefined;
+
   protected cachedImages: Record<string, HTMLImageElement | undefined> = {};
 
   protected cachedNodeText: (string[] | undefined)[] = [];
@@ -603,6 +605,8 @@ export class GraphCanvas<
   };
 
   protected clearHTMLElements = () => {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     this.root.replaceChildren();
     this.area = undefined;
     this.context = undefined;
@@ -623,6 +627,8 @@ export class GraphCanvas<
   };
 
   protected clearState = () => {
+    this.highlightController?.abort();
+    this.highlightController = undefined;
     this.isDragging = false;
     this.highlightedNode = null;
     this.highlightedLink = null;

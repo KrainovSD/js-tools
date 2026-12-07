@@ -55,5 +55,6 @@ export function initResize<
     { signal: abortController.signal },
   );
 
+  this.resizeObserver = observer;
   observer.observe(this.area);
 }
