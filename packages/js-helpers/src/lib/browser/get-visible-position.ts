@@ -77,8 +77,8 @@ export function getVisiblePosition({
   const totalHeight = document.body.scrollHeight;
   const totalWidth = document.body.scrollWidth;
   const viewport = visibleArea ?? document.body;
-  const scrollTop = document.body.scrollTop;
-  const scrollLeft = document.body.scrollLeft;
+  const scrollTop = window.scrollY;
+  const scrollLeft = window.scrollX;
   const rect = viewport.getBoundingClientRect();
   const viewportWidth = viewport.clientWidth;
   const viewportHeight = viewport.clientHeight;
@@ -203,20 +203,39 @@ export function getVisiblePosition({
       yEnd,
     });
   }
-
   visiblePositions.left -= inheritLeft;
   visiblePositions.top -= inheritTop;
 
+  if (nested) {
+    return {
+      placement: visiblePositions.placement,
+      left: visiblePositions.left,
+      top: visiblePositions.top,
+      bottom: inheritHeight - (visiblePositions.top + nodeHeight),
+      right: inheritWidth - (visiblePositions.left + nodeWidth),
+    };
+  }
+
+  const offsetParent = node.offsetParent;
+  const isDocumentRoot = !offsetParent || offsetParent === document.body;
+  const frameHeight = isDocumentRoot ? totalHeight : offsetParent.clientHeight;
+  const frameWidth = isDocumentRoot ? totalWidth : offsetParent.clientWidth;
+  let offsetTop = 0;
+  let offsetLeft = 0;
+  if (offsetParent) {
+    const offsetRect = offsetParent.getBoundingClientRect();
+    offsetTop = offsetRect.top + scrollTop + offsetParent.clientTop;
+    offsetLeft = offsetRect.left + scrollLeft + offsetParent.clientLeft;
+  }
+  const left = visiblePositions.left - offsetLeft;
+  const top = visiblePositions.top - offsetTop;
+
   return {
     placement: visiblePositions.placement,
-    left: visiblePositions.left,
-    top: visiblePositions.top,
-    bottom: nested
-      ? inheritHeight - (visiblePositions.top + nodeHeight)
-      : totalHeight - (visiblePositions.top + nodeHeight),
-    right: nested
-      ? inheritWidth - (visiblePositions.left + nodeWidth)
-      : totalWidth - (visiblePositions.left + nodeWidth),
+    left,
+    top,
+    bottom: frameHeight - (top + nodeHeight),
+    right: frameWidth - (left + nodeWidth),
   };
 }
 
