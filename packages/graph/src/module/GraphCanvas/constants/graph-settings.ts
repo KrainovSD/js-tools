@@ -13,7 +13,7 @@ export const GRAPH_SETTINGS: Required<GraphSettingsInterface<Record<string, unkn
   translateExtentOverlap: 0.3,
   dragPlaceCoefficient: dragPlaceCoefficientGetter,
   zoomInitial: null,
-  showDrawTime: true,
+  showDrawTime: false,
   showDrawTimeEveryTick: false,
-  maxFps: 60,
+  maxFps: 120,
 };

@@ -107,202 +107,12 @@ export function initDraw<
         drawParticles.call(this, this.links[index], index);
       }
     }
-    const linkKeys = Object.keys(linkBatch);
-    for (let i = 0; i < linkKeys.length; i++) {
-      const key = linkKeys[i];
-      const group = linkBatch[key];
-      const [alpha, color, width] = key.split("|");
-      this.context.beginPath();
-      this.context.globalAlpha = +alpha;
-      this.context.strokeStyle = color;
-      this.context.lineWidth = +width;
-      this.context.setLineDash([]);
-      for (let j = 0; j < group.length; j++) {
-        const item = group[j];
-        if (!item.curve) {
-          this.context.moveTo(item.xStart, item.yStart);
-          this.context.lineTo(item.xEnd, item.yEnd);
-        } else {
-          this.context.moveTo(item.xStart, item.yStart);
-          this.context.quadraticCurveTo(item.xControl, item.yControl, item.xEnd, item.yEnd);
-        }
-      }
-      this.context.stroke();
-    }
-    const particleKeys = Object.keys(particleBatch);
-    for (let i = 0; i < particleKeys.length; i++) {
-      const key = particleKeys[i];
-      const group = particleBatch[key];
-      const [bcolor, width, color] = key.split("|");
-      this.context.beginPath();
-      this.context.globalAlpha = 1;
-      this.context.strokeStyle = bcolor;
-      this.context.lineWidth = +width;
-      this.context.fillStyle = color;
-      for (let j = 0; j < group.length; j++) {
-        const item = group[j];
-        this.context.moveTo(item.x + item.r, item.y);
-        this.context.arc(item.x, item.y, item.r, 0, Math.PI * 2);
-      }
-      this.context.fill();
-      if (+width > 0) {
-        this.context.stroke();
-      }
-    }
-    const arrowKeys = Object.keys(arrowBatch);
-    for (let i = 0; i < arrowKeys.length; i++) {
-      const key = arrowKeys[i];
-      const group = arrowBatch[key];
-      const [alpha, bcolor, width, color] = key.split("|");
-      this.context.beginPath();
-      this.context.globalAlpha = +alpha;
-      this.context.strokeStyle = bcolor;
-      this.context.lineWidth = +width;
-      this.context.fillStyle = color;
-      for (let j = 0; j < group.length; j++) {
-        const item = group[j];
-        this.context.moveTo(item.x, item.y);
-        const cosA = Math.cos(item.angle);
-        const sinA = Math.sin(item.angle);
-        const cos1 = cosA * COS_PI_6 + sinA * SIN_PI_6;
-        const sin1 = sinA * COS_PI_6 - cosA * SIN_PI_6;
-        const cos2 = cosA * COS_PI_6 - sinA * SIN_PI_6;
-        const sin2 = sinA * COS_PI_6 + cosA * SIN_PI_6;
-        this.context.lineTo(item.x - item.size * cos1, item.y - item.size * sin1);
-        this.context.lineTo(item.x - item.size * cos2, item.y - item.size * sin2);
-        this.context.closePath();
-      }
-      this.context.fill();
-      if (+width > 0) {
-        this.context.stroke();
-      }
-    }
-    const nodeKeys = Object.keys(nodeBatch);
-    for (let i = 0; i < nodeKeys.length; i++) {
-      const key = nodeKeys[i];
-      const group = nodeBatch[key];
-      const [alpha, bcolor, width, color] = key.split("|");
-      this.context.beginPath();
-      this.context.globalAlpha = +alpha;
-      this.context.strokeStyle = bcolor;
-      this.context.lineWidth = +width;
-      this.context.fillStyle = color;
-      for (let j = 0; j < group.length; j++) {
-        const item = group[j];
-        switch (item.shape) {
-          case "circle": {
-            this.context.moveTo(item.x + item.radius, item.y);
-            this.context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
-            break;
-          }
-          case "square": {
-            this.context.roundRect(
-              item.x - item.width / 2,
-              item.y - item.height / 2,
-              item.width,
-              item.height,
-              item.radius,
-            );
-            break;
-          }
-          case "text": {
-            if (this.nodeSettings.textNodeDebug) {
-              this.context.rect(
-                item.x - item.width / 2,
-                item.y - item.height / 2,
-                item.width,
-                item.height,
-              );
-            }
-            break;
-          }
-          default: {
-          }
-        }
-      }
-      this.context.fill();
-      if (+width > 0) {
-        this.context.stroke();
-      }
-    }
-    const nodeImageKeys = Object.keys(nodeImageBatch);
-    for (let i = 0; i < nodeImageKeys.length; i++) {
-      const key = nodeImageKeys[i];
-      const group = nodeImageBatch[key];
-      const [alpha, bcolor, width, color] = key.split("|");
-      this.context.globalAlpha = +alpha;
-      this.context.strokeStyle = bcolor;
-      this.context.lineWidth = +width;
-      this.context.fillStyle = color;
-      for (let j = 0; j < group.length; j++) {
-        const item = group[j];
-        if (!item.image) continue;
-        this.context.beginPath();
-        switch (item.shape) {
-          case "circle": {
-            this.context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
-            this.context.closePath();
-            this.context.save();
-            this.context.clip();
-            this.context.drawImage(
-              item.image,
-              item.x - item.radius,
-              item.y - item.radius,
-              item.radius * 2,
-              item.radius * 2,
-            );
-            this.context.restore();
-            break;
-          }
-          case "square": {
-            this.context.roundRect(
-              item.x - item.width / 2,
-              item.y - item.height / 2,
-              item.width,
-              item.height,
-              item.radius,
-            );
-            this.context.closePath();
-            this.context.save();
-            this.context.clip();
-            this.context.drawImage(
-              item.image,
-              item.x - item.width / 2,
-              item.y - item.height / 2,
-              item.width,
-              item.height,
-            );
-            this.context.restore();
-            break;
-          }
-          default: {
-            continue;
-          }
-        }
-        if (+width > 0) {
-          this.context.stroke();
-        }
-      }
-    }
-    const textKeys = Object.keys(textBatch);
-    for (let i = 0; i < textKeys.length; i++) {
-      const font = textKeys[i];
-      const fontGroup = textBatch[font];
-      const textInnerKeys = Object.keys(fontGroup);
-      this.context.font = font;
-      for (let j = 0; j < textInnerKeys.length; j++) {
-        const key = textInnerKeys[j];
-        const group = fontGroup[key];
-        const [alpha, align, color] = key.split("|");
-        this.context.globalAlpha = +alpha;
-        this.context.textAlign = align as CanvasTextAlign;
-        this.context.fillStyle = color;
-        for (let k = 0; k < group.length; k++) {
-          const item = group[k];
-          this.context.fillText(item.text, item.x, item.y);
-        }
-      }
-    }
+    paintLinkBatch(this.context, linkBatch);
+    paintParticleBatch(this.context, particleBatch);
+    paintArrowBatch(this.context, arrowBatch);
+    paintNodeBatch(this.context, nodeBatch, this.nodeSettings.textNodeDebug);
+    paintNodeImageBatch(this.context, nodeImageBatch);
+    paintTextBatch(this.context, textBatch);
     deferredNodeDraw.forEach((draw) => draw());
     deferredTextDraw.forEach((draw) => draw());
     this.context.restore();
@@ -329,4 +139,234 @@ export function initDraw<
   }
 
   return draw.bind(this);
+}
+
+function paintLinkBatch(context: CanvasRenderingContext2D, batch: Record<string, LinkDrawBatch[]>) {
+  const keys = Object.keys(batch);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const group = batch[key];
+    const [alpha, color, width] = key.split("|");
+    context.beginPath();
+    context.globalAlpha = +alpha;
+    context.strokeStyle = color;
+    context.lineWidth = +width;
+    context.setLineDash([]);
+    for (let j = 0; j < group.length; j++) {
+      const item = group[j];
+      if (!item.curve) {
+        context.moveTo(item.xStart, item.yStart);
+        context.lineTo(item.xEnd, item.yEnd);
+      } else {
+        context.moveTo(item.xStart, item.yStart);
+        context.quadraticCurveTo(item.xControl, item.yControl, item.xEnd, item.yEnd);
+      }
+    }
+    context.stroke();
+  }
+}
+
+function paintParticleBatch(
+  context: CanvasRenderingContext2D,
+  batch: Record<string, LinkParticleDrawBatch[]>,
+) {
+  const keys = Object.keys(batch);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const group = batch[key];
+    const [bcolor, width, color] = key.split("|");
+    context.beginPath();
+    context.globalAlpha = 1;
+    context.strokeStyle = bcolor;
+    context.lineWidth = +width;
+    context.fillStyle = color;
+    for (let j = 0; j < group.length; j++) {
+      const item = group[j];
+      context.moveTo(item.x + item.r, item.y);
+      context.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+    }
+    context.fill();
+    if (+width > 0) {
+      context.stroke();
+    }
+  }
+}
+
+function paintArrowBatch(
+  context: CanvasRenderingContext2D,
+  batch: Record<string, LinkArrowDrawBatch[]>,
+) {
+  const keys = Object.keys(batch);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const group = batch[key];
+    const [alpha, bcolor, width, color] = key.split("|");
+    context.beginPath();
+    context.globalAlpha = +alpha;
+    context.strokeStyle = bcolor;
+    context.lineWidth = +width;
+    context.fillStyle = color;
+    for (let j = 0; j < group.length; j++) {
+      const item = group[j];
+      context.moveTo(item.x, item.y);
+      const cosA = Math.cos(item.angle);
+      const sinA = Math.sin(item.angle);
+      const cos1 = cosA * COS_PI_6 + sinA * SIN_PI_6;
+      const sin1 = sinA * COS_PI_6 - cosA * SIN_PI_6;
+      const cos2 = cosA * COS_PI_6 - sinA * SIN_PI_6;
+      const sin2 = sinA * COS_PI_6 + cosA * SIN_PI_6;
+      context.lineTo(item.x - item.size * cos1, item.y - item.size * sin1);
+      context.lineTo(item.x - item.size * cos2, item.y - item.size * sin2);
+      context.closePath();
+    }
+    context.fill();
+    if (+width > 0) {
+      context.stroke();
+    }
+  }
+}
+
+function paintNodeBatch(
+  context: CanvasRenderingContext2D,
+  batch: Record<string, NodeDrawBatch[]>,
+  textNodeDebug: boolean,
+) {
+  const keys = Object.keys(batch);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const group = batch[key];
+    const [alpha, bcolor, width, color] = key.split("|");
+    context.beginPath();
+    context.globalAlpha = +alpha;
+    context.strokeStyle = bcolor;
+    context.lineWidth = +width;
+    context.fillStyle = color;
+    for (let j = 0; j < group.length; j++) {
+      const item = group[j];
+      switch (item.shape) {
+        case "circle": {
+          context.moveTo(item.x + item.radius, item.y);
+          context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
+          break;
+        }
+        case "square": {
+          context.roundRect(
+            item.x - item.width / 2,
+            item.y - item.height / 2,
+            item.width,
+            item.height,
+            item.radius,
+          );
+          break;
+        }
+        case "text": {
+          if (textNodeDebug) {
+            context.rect(
+              item.x - item.width / 2,
+              item.y - item.height / 2,
+              item.width,
+              item.height,
+            );
+          }
+          break;
+        }
+        default: {
+        }
+      }
+    }
+    context.fill();
+    if (+width > 0) {
+      context.stroke();
+    }
+  }
+}
+
+function paintNodeImageBatch(
+  context: CanvasRenderingContext2D,
+  batch: Record<string, NodeDrawBatch[]>,
+) {
+  const keys = Object.keys(batch);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const group = batch[key];
+    const [alpha, bcolor, width, color] = key.split("|");
+    context.globalAlpha = +alpha;
+    context.strokeStyle = bcolor;
+    context.lineWidth = +width;
+    context.fillStyle = color;
+    for (let j = 0; j < group.length; j++) {
+      const item = group[j];
+      if (!item.image) continue;
+      context.beginPath();
+      switch (item.shape) {
+        case "circle": {
+          context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
+          context.closePath();
+          context.save();
+          context.clip();
+          context.drawImage(
+            item.image,
+            item.x - item.radius,
+            item.y - item.radius,
+            item.radius * 2,
+            item.radius * 2,
+          );
+          context.restore();
+          break;
+        }
+        case "square": {
+          context.roundRect(
+            item.x - item.width / 2,
+            item.y - item.height / 2,
+            item.width,
+            item.height,
+            item.radius,
+          );
+          context.closePath();
+          context.save();
+          context.clip();
+          context.drawImage(
+            item.image,
+            item.x - item.width / 2,
+            item.y - item.height / 2,
+            item.width,
+            item.height,
+          );
+          context.restore();
+          break;
+        }
+        default: {
+          continue;
+        }
+      }
+      if (+width > 0) {
+        context.stroke();
+      }
+    }
+  }
+}
+
+function paintTextBatch(
+  context: CanvasRenderingContext2D,
+  batch: Record<string, Record<string, NodeTextDrawBatch[]>>,
+) {
+  const keys = Object.keys(batch);
+  for (let i = 0; i < keys.length; i++) {
+    const font = keys[i];
+    const fontGroup = batch[font];
+    const innerKeys = Object.keys(fontGroup);
+    context.font = font;
+    for (let j = 0; j < innerKeys.length; j++) {
+      const key = innerKeys[j];
+      const group = fontGroup[key];
+      const [alpha, align, color] = key.split("|");
+      context.globalAlpha = +alpha;
+      context.textAlign = align as CanvasTextAlign;
+      context.fillStyle = color;
+      for (let k = 0; k < group.length; k++) {
+        const item = group[k];
+        context.fillText(item.text, item.x, item.y);
+      }
+    }
+  }
 }
