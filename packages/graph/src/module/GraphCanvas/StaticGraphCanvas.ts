@@ -30,6 +30,8 @@ export class StaticGraphCanvas<
   protected _rafTickId: number | undefined;
 
   protected override init = () => {
+    if (this._initialized) return;
+    this._initialized = true;
     initArea.call<
       StaticGraphCanvas<NodeData, LinkData>,
       Parameters<typeof initArea>,
@@ -176,13 +178,12 @@ export class StaticGraphCanvas<
   };
 
   override destroy = () => {
+    this._initialized = false;
     if (this._rafTickId != undefined) {
       cancelAnimationFrame(this._rafTickId);
       this._rafTickId = undefined;
     }
-    this.clearHTMLElements();
     this.clearState();
-    this.clearCache(true);
   };
 
   protected override updateData = (

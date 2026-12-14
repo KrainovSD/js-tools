@@ -126,7 +126,9 @@ export class GraphCanvas<
 
   protected highlightPositive: boolean = false;
 
-  protected highlightController: AbortController | undefined;
+  protected highlightAbortController: AbortController | undefined;
+
+  protected selectionAbortController: AbortController | undefined;
 
   protected _lastNodeZoomK: number | undefined;
 
@@ -134,7 +136,13 @@ export class GraphCanvas<
 
   protected _zoomAnimating: boolean = false;
 
+  protected _zoomAnimationRafId: number | undefined;
+
+  protected _debouncedDrawId: NodeJS.Timeout | undefined;
+
   protected _batchesDirty: boolean = true;
+
+  protected _initialized: boolean = false;
 
   protected _infiniteSimulation: boolean = false;
 
@@ -524,16 +532,54 @@ export class GraphCanvas<
     this.init();
   };
 
-  destroy = () => {
+  protected clearState = () => {
+    if (this._zoomAnimationRafId != undefined) {
+      cancelAnimationFrame(this._zoomAnimationRafId);
+      this._zoomAnimationRafId = undefined;
+    }
+    this._zoomAnimating = false;
+    if (this._debouncedDrawId != undefined) {
+      clearTimeout(this._debouncedDrawId);
+      this._debouncedDrawId = undefined;
+    }
     if (this.simulation) {
       this.simulation.stop();
       this.simulation = undefined;
     }
     this._infiniteSimulation = false;
     this.cachedImages = {};
-    this.clearHTMLElements();
+    this.particles = [];
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    this.root.replaceChildren();
+    this.area = undefined;
+    this.context = undefined;
+    this.container = undefined;
+    this.eventAbortController.abort();
+    this.eventAbortController = new AbortController();
+    this.highlightAbortController?.abort();
+    this.highlightAbortController = undefined;
+    this.selectionAbortController?.abort();
+    this.selectionAbortController = undefined;
+    this.isDragging = false;
+    this.highlightedNode = null;
+    this.highlightedLink = null;
+    this.highlightedNeighbors = null;
+    this.highlightProgress = 0;
+    this.highlightStart = null;
+    this.highlightPositive = false;
+    this.isSelecting = false;
+    this.selectionRect = null;
+    this.nodeOptionsCache.length = 0;
+    this.linkOptionsCache.length = 0;
+    this.cachedNodeLabel.length = 0;
+    this.cachedNodeText.length = 0;
+    this._batchesDirty = true;
+  };
+
+  destroy = () => {
+    this._initialized = false;
     this.clearState();
-    this.clearCache(true);
   };
 
   precompute = () => {
@@ -562,16 +608,16 @@ export class GraphCanvas<
 
   protected initSmartDraw = (draw: ReturnType<typeof initDraw>) => {
     const frameInterval = 1000 / this.graphSettings.maxFps;
-    let debouncedDrawId: NodeJS.Timeout | undefined;
     let lastDraw = 0;
     return () => {
-      if (debouncedDrawId != undefined) {
-        clearTimeout(debouncedDrawId);
+      if (this._debouncedDrawId != undefined) {
+        clearTimeout(this._debouncedDrawId);
+        this._debouncedDrawId = undefined;
       }
       const elapsed = performance.now() - lastDraw;
       if (elapsed < frameInterval) {
-        debouncedDrawId = setTimeout(() => {
-          debouncedDrawId = undefined;
+        this._debouncedDrawId = setTimeout(() => {
+          this._debouncedDrawId = undefined;
           this.tick();
         }, frameInterval * 2);
         return;
@@ -604,17 +650,6 @@ export class GraphCanvas<
     return [px, py];
   };
 
-  protected clearHTMLElements = () => {
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    this.root.replaceChildren();
-    this.area = undefined;
-    this.context = undefined;
-    this.container = undefined;
-    this.eventAbortController.abort();
-    this.eventAbortController = new AbortController();
-  };
-
   protected updateSimulation = (precompute: boolean = false) => {
     if (this.simulation) {
       initSimulationForces.call<
@@ -626,21 +661,9 @@ export class GraphCanvas<
     }
   };
 
-  protected clearState = () => {
-    this.highlightController?.abort();
-    this.highlightController = undefined;
-    this.isDragging = false;
-    this.highlightedNode = null;
-    this.highlightedLink = null;
-    this.highlightedNeighbors = null;
-    this.highlightProgress = 0;
-    this.highlightStart = null;
-    this.highlightPositive = false;
-    this.isSelecting = false;
-    this.selectionRect = null;
-  };
-
   protected init = () => {
+    if (this._initialized) return;
+    this._initialized = true;
     initArea.call<
       GraphCanvas<NodeData, LinkData>,
       Parameters<typeof initArea>,
@@ -770,12 +793,12 @@ export class GraphCanvas<
     } else {
       return;
     }
-    if (this.highlightController) {
-      this.highlightController.abort();
+    if (this.highlightAbortController) {
+      this.highlightAbortController.abort();
     }
     const controller = new AbortController();
     this.highlightPositive = positive;
-    this.highlightController = controller;
+    this.highlightAbortController = controller;
     const startTime = performance.now();
     const startProgress = this.highlightProgress;
     const targetProgress = positive ? 1 : 0;
@@ -838,13 +861,14 @@ export class GraphCanvas<
       this.tick();
 
       if (t < 1) {
-        requestAnimationFrame(animate);
+        this._zoomAnimationRafId = requestAnimationFrame(animate);
       } else {
+        this._zoomAnimationRafId = undefined;
         this._zoomAnimating = false;
         this.clearCache(true);
         this.tick();
       }
     };
-    requestAnimationFrame(animate);
+    this._zoomAnimationRafId = requestAnimationFrame(animate);
   };
 }

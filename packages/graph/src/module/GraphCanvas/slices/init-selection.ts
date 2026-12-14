@@ -26,6 +26,8 @@ export function initSelection<
     selectedNodesSet = new Set<NodeInterface<NodeData>>();
     selectedLinksSet = new Set<LinkInterface<NodeData, LinkData>>();
     const controller = new AbortController();
+    this.selectionAbortController?.abort();
+    this.selectionAbortController = controller;
     this.area.addEventListener("mousemove", onMouseMove.bind(this), {
       signal: controller.signal,
     });
@@ -105,6 +107,9 @@ export function initSelection<
 
   function onMouseUp(this: GraphCanvas<NodeData, LinkData>, controller: AbortController) {
     controller.abort();
+    if (this.selectionAbortController === controller) {
+      this.selectionAbortController = undefined;
+    }
     if (!this.isSelecting) return;
     const nodes = Array.from(selectedNodesSet);
     const links = Array.from(selectedLinksSet);

@@ -38,7 +38,7 @@ export function initResize<
     "visibilitychange",
     () => {
       if (document.hidden) {
-        this.highlightController?.abort();
+        this.highlightAbortController?.abort();
         this.highlightedNode = null;
         this.highlightedLink = null;
         this.highlightedNeighbors = null;
