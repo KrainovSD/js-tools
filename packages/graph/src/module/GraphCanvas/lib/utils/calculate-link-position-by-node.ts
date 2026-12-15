@@ -1,10 +1,19 @@
 import { COMMON_SETTINGS } from "../../constants";
 import type { NodeInterface } from "../../types";
 
-type Point = {
-  x: number;
-  y: number;
+export type LinkPosition = {
+  xStart: number;
+  yStart: number;
+  xEnd: number;
+  yEnd: number;
+  xEndArrow: number;
+  yEndArrow: number;
+  distance: number;
 };
+
+const sourcePoint = { x: 0, y: 0 };
+const targetPoint = { x: 0, y: 0 };
+const targetPointArrow = { x: 0, y: 0 };
 
 export function calculateLinkPositionByNode<NodeData extends Record<string, unknown>>(
   xStart: number,
@@ -14,50 +23,70 @@ export function calculateLinkPositionByNode<NodeData extends Record<string, unkn
   sourceNode: NodeInterface<NodeData>,
   targetNode: NodeInterface<NodeData>,
   arrowSize = 0,
-) {
-  const sourcePoint = getLinkPoint({
-    xStart,
-    yStart,
-    xEnd,
-    yEnd,
-    arrowSize: 0,
-    node: sourceNode,
-    oppositeNode: targetNode,
-  });
-  const targetPoint = getLinkPoint({
-    xStart: xEnd,
-    yStart: yEnd,
-    xEnd: xStart,
-    yEnd: yStart,
-    arrowSize: arrowSize > 0 ? arrowSize * 0.9 : 0,
-    node: targetNode,
-    oppositeNode: sourceNode,
-  });
-  const targetPointArrow = getLinkPoint({
-    xStart: xEnd,
-    yStart: yEnd,
-    xEnd: xStart,
-    yEnd: yStart,
-    arrowSize: 0,
-    node: targetNode,
-    oppositeNode: sourceNode,
-  });
-
-  const distance =
-    targetPoint && sourcePoint
-      ? Math.sqrt((targetPoint.x - sourcePoint.x) ** 2 + (targetPoint.y - sourcePoint.y) ** 2)
-      : 0;
-
-  return {
-    xStart: sourcePoint.x,
-    yStart: sourcePoint.y,
-    xEnd: targetPoint.x,
-    yEnd: targetPoint.y,
-    xEndArrow: targetPointArrow.x,
-    yEndArrow: targetPointArrow.y,
-    distance,
+  result?: LinkPosition,
+): LinkPosition {
+  getLinkPoint(
+    {
+      xStart,
+      yStart,
+      xEnd,
+      yEnd,
+      arrowSize: 0,
+      node: sourceNode,
+      oppositeNode: targetNode,
+    },
+    sourcePoint,
+  );
+  getLinkPoint(
+    {
+      xStart: xEnd,
+      yStart: yEnd,
+      xEnd: xStart,
+      yEnd: yStart,
+      arrowSize: arrowSize > 0 ? arrowSize * 0.9 : 0,
+      node: targetNode,
+      oppositeNode: sourceNode,
+    },
+    targetPoint,
+  );
+  getLinkPoint(
+    {
+      xStart: xEnd,
+      yStart: yEnd,
+      xEnd: xStart,
+      yEnd: yStart,
+      arrowSize: 0,
+      node: targetNode,
+      oppositeNode: sourceNode,
+    },
+    targetPointArrow,
+  );
+  const distance = Math.sqrt(
+    (targetPoint.x - sourcePoint.x) ** 2 + (targetPoint.y - sourcePoint.y) ** 2,
+  );
+  const out = result ?? {
+    xStart: 0,
+    yStart: 0,
+    xEnd: 0,
+    yEnd: 0,
+    xEndArrow: 0,
+    yEndArrow: 0,
+    distance: 0,
   };
+  out.xStart = sourcePoint.x;
+  out.yStart = sourcePoint.y;
+  out.xEnd = targetPoint.x;
+  out.yEnd = targetPoint.y;
+  out.xEndArrow = targetPointArrow.x;
+  out.yEndArrow = targetPointArrow.y;
+  out.distance = distance;
+  return out;
 }
+
+type Point = {
+  x: number;
+  y: number;
+};
 
 type GetLinkPointProps<NodeData extends Record<string, unknown>> = {
   xStart: number;
@@ -68,49 +97,58 @@ type GetLinkPointProps<NodeData extends Record<string, unknown>> = {
   node: NodeInterface<NodeData>;
   oppositeNode: NodeInterface<NodeData>;
 };
-function getLinkPoint<NodeData extends Record<string, unknown>>(opts: GetLinkPointProps<NodeData>) {
-  let nodePoint: Point;
+function getLinkPoint<NodeData extends Record<string, unknown>>(
+  opts: GetLinkPointProps<NodeData>,
+  out: Point,
+) {
   switch (opts.node._shape) {
     case "circle": {
-      nodePoint = getCircleIntersection({
-        x: opts.xStart,
-        y: opts.yStart,
-        radius:
-          (opts.node._radius ?? COMMON_SETTINGS.nodeRadius) +
-          (opts.node._borderWidth ? opts.node._borderWidth / 2 : 0),
-        oppositeX: opts.xEnd,
-        oppositeY: opts.yEnd,
-        arrowSize: opts.arrowSize,
-      });
+      getCircleIntersection(
+        {
+          x: opts.xStart,
+          y: opts.yStart,
+          radius:
+            (opts.node._radius ?? COMMON_SETTINGS.nodeRadius) +
+            (opts.node._borderWidth ? opts.node._borderWidth / 2 : 0),
+          oppositeX: opts.xEnd,
+          oppositeY: opts.yEnd,
+          arrowSize: opts.arrowSize,
+        },
+        out,
+      );
       break;
     }
     case "square":
     case "text": {
-      nodePoint = getRectangleIntersection({
-        arrowSize: opts.arrowSize,
-        x: opts.xStart,
-        y: opts.yStart,
-        height: (opts.node._height ?? COMMON_SETTINGS.nodeSize) + (opts.node._borderWidth ?? 0),
-        width: (opts.node._width ?? COMMON_SETTINGS.nodeSize) + (opts.node._borderWidth ?? 0),
-        oppositeX: opts.xEnd,
-        oppositeY: opts.yEnd,
-        borderRadius: opts.node._shape === "text" ? 0 : (opts.node._borderRadius ?? 0),
-      });
+      getRectangleIntersection(
+        {
+          arrowSize: opts.arrowSize,
+          x: opts.xStart,
+          y: opts.yStart,
+          height: (opts.node._height ?? COMMON_SETTINGS.nodeSize) + (opts.node._borderWidth ?? 0),
+          width: (opts.node._width ?? COMMON_SETTINGS.nodeSize) + (opts.node._borderWidth ?? 0),
+          oppositeX: opts.xEnd,
+          oppositeY: opts.yEnd,
+          borderRadius: opts.node._shape === "text" ? 0 : (opts.node._borderRadius ?? 0),
+        },
+        out,
+      );
       break;
     }
     default: {
-      nodePoint = getCircleIntersection({
-        x: opts.xStart,
-        y: opts.yStart,
-        radius: opts.node._radius ?? COMMON_SETTINGS.nodeRadius,
-        oppositeX: opts.xEnd,
-        oppositeY: opts.yEnd,
-        arrowSize: opts.arrowSize,
-      });
+      getCircleIntersection(
+        {
+          x: opts.xStart,
+          y: opts.yStart,
+          radius: opts.node._radius ?? COMMON_SETTINGS.nodeRadius,
+          oppositeX: opts.xEnd,
+          oppositeY: opts.yEnd,
+          arrowSize: opts.arrowSize,
+        },
+        out,
+      );
     }
   }
-
-  return nodePoint;
 }
 
 type GetCircleIntersection = {
@@ -122,17 +160,13 @@ type GetCircleIntersection = {
   arrowSize: number;
 };
 
-function getCircleIntersection(opts: GetCircleIntersection): Point {
+function getCircleIntersection(opts: GetCircleIntersection, out: Point) {
   const dx = opts.oppositeX - opts.x;
   const dy = opts.oppositeY - opts.y;
   const dr = Math.sqrt(dx * dx + dy * dy);
-
   const radius = opts.radius + opts.arrowSize;
-
-  return {
-    x: opts.x + (dx * radius) / dr,
-    y: opts.y + (dy * radius) / dr,
-  };
+  out.x = opts.x + (dx * radius) / dr;
+  out.y = opts.y + (dy * radius) / dr;
 }
 
 type GetRectangleIntersection = {
@@ -146,29 +180,23 @@ type GetRectangleIntersection = {
   borderRadius: number;
 };
 
-function getRectangleIntersection(opts: GetRectangleIntersection): Point {
+function getRectangleIntersection(opts: GetRectangleIntersection, out: Point) {
   const halfWidth = opts.width / 2;
   const halfHeight = opts.height / 2;
-
   const dx = opts.oppositeX - opts.x;
   const dy = opts.oppositeY - opts.y;
-
   let relX: number, relY: number;
-
   if (Math.abs(dx) <= halfWidth && Math.abs(dy) <= halfHeight) {
     const distToRight = halfWidth - dx;
     const distToLeft = halfWidth + dx;
     const distToTop = halfHeight - dy;
     const distToBottom = halfHeight + dy;
-
     const minDist = Math.min(distToRight, distToLeft, distToTop, distToBottom);
-
     relX = minDist === distToRight ? halfWidth : minDist === distToLeft ? -halfWidth : dx;
     relY = minDist === distToTop ? halfHeight : minDist === distToBottom ? -halfHeight : dy;
   } else {
     const absDx = Math.abs(dx);
     const absDy = Math.abs(dy);
-
     if (halfWidth * absDy < halfHeight * absDx) {
       relX = dx > 0 ? halfWidth : -halfWidth;
       relY = (relX * dy) / dx;
@@ -185,28 +213,21 @@ function getRectangleIntersection(opts: GetRectangleIntersection): Point {
       }
     }
   }
-
   if (opts.borderRadius != undefined) {
-    const { x, y } = squareRadiusFix(relX, relY, halfWidth, halfHeight, opts.borderRadius);
-    if (x != undefined) relX = x;
-    if (y != undefined) relY = y;
+    const fixed = squareRadiusFix(relX, relY, halfWidth, halfHeight, opts.borderRadius);
+    if (fixed.x != undefined) relX = fixed.x;
+    if (fixed.y != undefined) relY = fixed.y;
   }
-
   if (opts.arrowSize > 0) {
     const edgeDist = Math.sqrt(relX * relX + relY * relY);
     const scale = (edgeDist + opts.arrowSize) / edgeDist;
     relX *= scale;
     relY *= scale;
   }
-
-  return {
-    x: opts.x + relX,
-    y: opts.y + relY,
-  };
+  out.x = opts.x + relX;
+  out.y = opts.y + relY;
 }
 
-// eslint-disable-next-line no-warning-comments
-// TODO: Need upgrade
 function squareRadiusFix(
   relX: number,
   relY: number,

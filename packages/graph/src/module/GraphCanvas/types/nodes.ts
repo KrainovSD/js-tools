@@ -21,6 +21,11 @@ export interface NodeInterface<NodeData extends Record<string, unknown>>
   image?: HTMLImageElement | string;
   _selected?: boolean;
   data?: NodeData;
+  _drawKey?: string;
+  _labelFontKey?: string;
+  _labelTextKey?: string;
+  _textFontKey?: string;
+  _textTextKey?: string;
 }
 
 export type NodeShape = "circle" | "square" | "text";

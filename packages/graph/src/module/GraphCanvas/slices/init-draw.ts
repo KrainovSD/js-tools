@@ -3,10 +3,15 @@ import type { GraphCanvas } from "../GraphCanvas";
 import type {
   Area,
   DeferredDraw,
+  LinkArrowDrawBatch,
   LinkArrowDrawStyleGroup,
+  LinkDrawBatch,
   LinkDrawStyleGroup,
+  LinkParticleDrawBatch,
   LinkParticleDrawStyleGroup,
+  NodeDrawBatch,
   NodeDrawStyleGroup,
+  NodeTextDrawBatch,
   NodeTextDrawStyleGroup,
 } from "../types";
 import { getDrawLink, getParticles } from "./draw-links";
@@ -17,22 +22,33 @@ const SIN_PI_6 = 0.5;
 
 const EMPTY_DASH: number[] = [];
 
-type StyleGroup = { items: unknown[] };
+type StyleGroup<T> = { items: T[] };
 
-function clearBatch<T extends StyleGroup>(batch: Record<string, T>) {
+function clearBatchPooled<T>(batch: Record<string, StyleGroup<T>>, pool: T[]) {
   // eslint-disable-next-line guard-for-in
   for (const key in batch) {
-    batch[key].items.length = 0;
+    const items = batch[key].items;
+    for (let i = 0; i < items.length; i++) {
+      pool.push(items[i]);
+    }
+    items.length = 0;
   }
 }
 
-function clearNestedBatch<T extends StyleGroup>(batch: Record<string, Record<string, T>>) {
+function clearNestedBatchPooled<T>(
+  batch: Record<string, Record<string, StyleGroup<T>>>,
+  pool: T[],
+) {
   // eslint-disable-next-line guard-for-in
   for (const outerKey in batch) {
     const inner = batch[outerKey];
     // eslint-disable-next-line guard-for-in
     for (const innerKey in inner) {
-      inner[innerKey].items.length = 0;
+      const items = inner[innerKey].items;
+      for (let i = 0; i < items.length; i++) {
+        pool.push(items[i]);
+      }
+      items.length = 0;
     }
   }
 }
@@ -51,6 +67,11 @@ export function initDraw<
   const arrowBatch: Record<string, LinkArrowDrawStyleGroup> = {};
   const highlightedLinkIndexes: number[] = [];
   const area: Area = { left: 0, right: 0, top: 0, bottom: 0 };
+  const linkItemPool: LinkDrawBatch[] = [];
+  const arrowItemPool: LinkArrowDrawBatch[] = [];
+  const nodeItemPool: NodeDrawBatch[] = [];
+  const textItemPool: NodeTextDrawBatch[] = [];
+  const particleItemPool: LinkParticleDrawBatch[] = [];
   const drawNode = getDrawNode<NodeData, LinkData>(
     nodeBatch,
     nodeImageBatch,
@@ -58,9 +79,17 @@ export function initDraw<
     deferredNodeDraw,
     deferredTextDraw,
     area,
+    nodeItemPool,
+    textItemPool,
   );
-  const drawLink = getDrawLink<NodeData, LinkData>(linkBatch, arrowBatch, highlightedLinkIndexes);
-  const drawParticles = getParticles<NodeData, LinkData>(particleBatch);
+  const drawLink = getDrawLink<NodeData, LinkData>(
+    linkBatch,
+    arrowBatch,
+    highlightedLinkIndexes,
+    linkItemPool,
+    arrowItemPool,
+  );
+  const drawParticles = getParticles<NodeData, LinkData>(particleBatch, particleItemPool);
 
   function draw(this: GraphCanvas<NodeData, LinkData>) {
     if (!this.context) return;
@@ -77,7 +106,6 @@ export function initDraw<
       !this.isDragging &&
       !this.isSelecting;
     const useBatchesCache = steadyHover && !this._batchesDirty;
-    clearBatch(particleBatch);
     const k = this.areaTransform.k;
     area.left = -this.areaTransform.x / k;
     area.right = (this.width - this.areaTransform.x) / k;
@@ -88,18 +116,19 @@ export function initDraw<
     this.context.translate(this.areaTransform.x, this.areaTransform.y);
     this.context.scale(this.areaTransform.k, this.areaTransform.k);
     if (!useBatchesCache) {
-      clearBatch(nodeBatch);
-      clearBatch(nodeImageBatch);
-      clearNestedBatch(textBatch);
+      clearBatchPooled(nodeBatch, nodeItemPool);
+      clearBatchPooled(nodeImageBatch, nodeItemPool);
+      clearNestedBatchPooled(textBatch, textItemPool);
       deferredNodeDraw.length = 0;
       deferredTextDraw.length = 0;
-      clearBatch(linkBatch);
-      clearBatch(arrowBatch);
+      clearBatchPooled(linkBatch, linkItemPool);
+      clearBatchPooled(arrowBatch, arrowItemPool);
       highlightedLinkIndexes.length = 0;
       this._batchesDirty = !steadyHover;
       this.nodes.forEach(drawNode, this);
       this.links.forEach(drawLink, this);
     }
+    clearBatchPooled(particleBatch, particleItemPool);
     if (this.linkSettings.particles) {
       const now = performance.now();
       for (let i = 0; i < highlightedLinkIndexes.length; i++) {

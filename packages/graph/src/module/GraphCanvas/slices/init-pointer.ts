@@ -253,6 +253,7 @@ function buildNodeIndex<
     if (node.x == undefined || node.y == undefined) continue;
     const options = this.nodeOptionsCache[i];
     if (!options) continue;
+    node.index ??= i;
     const shape = options.shape ?? "circle";
     const extent =
       shape === "circle"

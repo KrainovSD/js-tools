@@ -31,6 +31,8 @@ export type ForceSettingsInterface<
   linkIterations?: number;
   chargeStrength?: NodeIterationPropsNoThisInterface<NodeData> | number;
   chargeDistanceMin?: number;
+  chargeDistanceMax?: number;
+  chargeTheta?: number;
   centerPosition?: { x?: number; y?: number };
   centerStrength?: number;
   xPosition?: NodeIterationPropsNoThisInterface<NodeData> | number;

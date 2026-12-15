@@ -46,7 +46,7 @@ export const DEFAULT_SETTINGS: GraphSettings = {
   linkSettings: { ...LINK_SETTINGS },
   nodeOptions: { ...NODE_OPTIONS },
   nodeSettings: { ...NODE_SETTINGS },
-  highlightSettings: { ...HIGHLIGHT_SETTINGS, linkHoverExtraZone: 1 },
+  highlightSettings: { ...HIGHLIGHT_SETTINGS },
 };
 
 export const PERFORMANCE_SETTINGS: GraphSettings = {

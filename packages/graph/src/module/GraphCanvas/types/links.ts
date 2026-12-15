@@ -29,6 +29,9 @@ export interface LinkInterface<
   // y arrow
   _ay?: number;
   _distance?: number;
+  _drawKey?: string;
+  _arrowDrawKey?: string;
+  _particleDrawKey?: string;
 }
 
 export type LinkParticle = {

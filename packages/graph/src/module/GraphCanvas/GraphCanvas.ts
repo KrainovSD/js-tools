@@ -589,6 +589,7 @@ export class GraphCanvas<
     this.cachedNodeLabel.length = 0;
     this.cachedNodeText.length = 0;
     this._batchesDirty = true;
+    this._nodeIndexDirty = true;
   };
 
   destroy = () => {
@@ -793,7 +794,9 @@ export class GraphCanvas<
       this.highlightedNeighbors = new Set(node.neighbors);
       this.particles = [];
       this.highlightedLink = null;
+      this.highlightProgress = 0;
       this.highlightStart = performance.now();
+      this._batchesDirty = true;
     } else if (link && (this.highlightedLink !== link || !this.highlightPositive)) {
       const { sourceId, targetId } = extractLinkPointIds(link);
       this.highlightProgress = 0;
@@ -802,6 +805,7 @@ export class GraphCanvas<
       this.particles = [];
       this.highlightedNode = null;
       this.highlightStart = performance.now();
+      this._batchesDirty = true;
     } else if (!node && !link && this.highlightPositive) {
       positive = false;
     } else {

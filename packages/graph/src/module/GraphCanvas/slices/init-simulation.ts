@@ -118,8 +118,9 @@ export function initSimulationForces<
       "charge",
       forceManyBody<NodeInterface<NodeData>>()
         .strength(this.forceSettings.chargeStrength)
-        .distanceMax(Infinity)
-        .distanceMin(this.forceSettings.chargeDistanceMin),
+        .distanceMax(this.forceSettings.chargeDistanceMax || Infinity)
+        .distanceMin(this.forceSettings.chargeDistanceMin)
+        .theta(this.forceSettings.chargeTheta),
     );
   }
   if (this.forceSettings.forces && this.forceSettings.centerForce) {

@@ -4,8 +4,10 @@ import { isNodeVisible, nodeFade, nodeHighlight } from "../lib";
 import type {
   Area,
   DeferredDraw,
+  NodeDrawBatch,
   NodeDrawStyleGroup,
   NodeInterface,
+  NodeTextDrawBatch,
   NodeTextDrawStyleGroup,
 } from "../types";
 
@@ -19,6 +21,8 @@ export function getDrawNode<
   deferredNodeRender: DeferredDraw[],
   deferredTextRender: DeferredDraw[],
   area: Area,
+  nodeItemPool: NodeDrawBatch[],
+  textItemPool: NodeTextDrawBatch[],
 ) {
   return function drawNode(
     this: GraphCanvas<NodeData, LinkData>,
@@ -196,7 +200,11 @@ export function getDrawNode<
     }
     node._visible = true;
 
-    const nodeBatchKey = `${alpha}|${borderColor}|${borderWidth}|${color}`;
+    const highlightActive =
+      !!this.highlightedNeighbors && (!!this.highlightedNode || !!this.highlightedLink);
+    const nodeBatchKey = highlightActive
+      ? `${alpha}|${borderColor}|${borderWidth}|${color}`
+      : (node._drawKey ?? `${alpha}|${borderColor}|${borderWidth}|${color}`);
     let nodeGroup: NodeDrawStyleGroup | undefined;
     let image: HTMLImageElement | undefined;
     if (!node.image) {
@@ -224,15 +232,23 @@ export function getDrawNode<
         image = cachedImage;
       }
     }
-    nodeGroup.items.push({
+    const nodeItem = nodeItemPool.pop() ?? {
       shape: nodeOptions.shape,
-      x: node.x,
-      y: node.y,
-      radius,
-      width,
-      height,
-      image,
-    });
+      x: 0,
+      y: 0,
+      radius: 0,
+      width: 0,
+      height: 0,
+      image: undefined,
+    };
+    nodeItem.shape = nodeOptions.shape;
+    nodeItem.x = node.x;
+    nodeItem.y = node.y;
+    nodeItem.radius = radius;
+    nodeItem.width = width;
+    nodeItem.height = height;
+    nodeItem.image = image;
+    nodeGroup.items.push(nodeItem);
     const labelLines = this.cachedNodeLabel[index];
     if (labelLines && labelLines.length > 0) {
       let y = node.y + labelSize / 3;
@@ -241,10 +257,16 @@ export function getDrawNode<
         y = node.y + textSize / 4 - (labelLines.length - 1) * (textSize / 2);
         weight = textWeight;
       }
-      const font = `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`;
+      const font = highlightActive
+        ? `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`
+        : (node._labelFontKey ??
+          `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`);
       textBatch[font] ??= {};
       const fontBatch = textBatch[font];
-      const textBatchKey = `${labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`;
+      const textBatchKey = highlightActive
+        ? `${labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`
+        : (node._labelTextKey ??
+          `${labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`);
       let textGroup = fontBatch[textBatchKey];
       if (!textGroup) {
         textGroup = {
@@ -257,11 +279,11 @@ export function getDrawNode<
       }
       for (let i = 0; i < labelLines.length; i++) {
         const line = labelLines[i];
-        textGroup.items.push({
-          text: line,
-          x: node.x,
-          y: y + i * textSize + i * nodeOptions.textGap,
-        });
+        const textItem = textItemPool.pop() ?? { text: "", x: 0, y: 0 };
+        textItem.text = line;
+        textItem.x = node.x;
+        textItem.y = y + i * textSize + i * nodeOptions.textGap;
+        textGroup.items.push(textItem);
       }
     }
     if (nodeOptions.nodeExtraDraw) {
@@ -303,10 +325,15 @@ export function getDrawNode<
       if (nodeOptions.shape === "square" || nodeOptions.shape === "text") {
         y += height / 2;
       }
-      const font = `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`;
+      const font = highlightActive
+        ? `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`
+        : (node._textFontKey ??
+          `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`);
       textBatch[font] ??= {};
       const fontBatch = textBatch[font];
-      const textBatchKey = `${textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`;
+      const textBatchKey = highlightActive
+        ? `${textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`
+        : (node._textTextKey ?? `${textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`);
       let textGroup = fontBatch[textBatchKey];
       if (!textGroup) {
         textGroup = {
@@ -319,11 +346,11 @@ export function getDrawNode<
       }
       for (let i = 0; i < textLines.length; i++) {
         const line = textLines[i];
-        textGroup.items.push({
-          text: line,
-          x: node.x + textShiftX,
-          y: y + i * textSize + i * nodeOptions.textGap,
-        });
+        const textItem = textItemPool.pop() ?? { text: "", x: 0, y: 0 };
+        textItem.text = line;
+        textItem.x = node.x + textShiftX;
+        textItem.y = y + i * textSize + i * nodeOptions.textGap;
+        textGroup.items.push(textItem);
       }
       if (nodeOptions.textExtraDraw) {
         deferredTextRender.push(() => {

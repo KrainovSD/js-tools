@@ -105,6 +105,14 @@ export function updateNodeCache<
       nodeOptions.radius = node.visible === false ? 0 : radius;
       nodeOptions.labelSize = labelSize;
       this.nodeOptionsCache[i] = nodeOptions;
+
+      const labelWeight =
+        nodeOptions.shape === "text" ? nodeOptions.textWeight : nodeOptions.labelWeight;
+      node._drawKey = `${nodeOptions.alpha}|${nodeOptions.borderColor}|${nodeOptions.borderWidth}|${nodeOptions.color}`;
+      node._labelFontKey = `${nodeOptions.labelStyle} normal ${labelWeight} ${nodeOptions.labelSize}px ${nodeOptions.labelFont}`;
+      node._labelTextKey = `${nodeOptions.labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`;
+      node._textFontKey = `${nodeOptions.textStyle} normal ${nodeOptions.textWeight} ${nodeOptions.textSize}px ${nodeOptions.textFont}`;
+      node._textTextKey = `${nodeOptions.textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`;
     }
 
     const nodeOptions = this.nodeOptionsCache[i];
