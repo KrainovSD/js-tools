@@ -34,10 +34,9 @@ export function initDnd<
         this.isDragging = true;
         if (this.simulation) this.simulation.alphaTarget(0.3).restart();
       }
-
+      this._nodeIndexDirty = true;
       const mouseEvent = event.sourceEvent as MouseEvent | TouchEvent;
       const [pointerX, pointerY] = this.getPointerAreaPosition(mouseEvent);
-
       if (this._translateExtent) {
         const x = Math.max(
           this._translateExtent[0][0],
@@ -61,7 +60,6 @@ export function initDnd<
         event.subject.fx = pointerX;
         event.subject.fy = pointerY;
       }
-
       this.listeners.onMoveDragFinished?.call?.(this, event);
     })
     .on("end", (event: DragEventInterface<NodeData>) => {

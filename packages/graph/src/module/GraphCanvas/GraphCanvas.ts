@@ -1,5 +1,6 @@
 import { isArray } from "@krainovsd/js-helpers";
 import { forceLink } from "d3-force";
+import type { Quadtree } from "d3-quadtree";
 import { select as d3Select } from "d3-selection";
 import { ZoomTransform, zoom, zoomIdentity } from "d3-zoom";
 import { GRAPH_CACHE_TYPE } from "./constants";
@@ -141,6 +142,12 @@ export class GraphCanvas<
   protected _debouncedDrawId: NodeJS.Timeout | undefined;
 
   protected _batchesDirty: boolean = true;
+
+  protected _nodeIndex: Quadtree<NodeInterface<NodeData>> | undefined;
+
+  protected _nodeIndexDirty: boolean = true;
+
+  protected _nodeIndexMaxExtent: number = 0;
 
   protected _initialized: boolean = false;
 
@@ -294,6 +301,8 @@ export class GraphCanvas<
     if (options.nodes != undefined) {
       this.nodes = options.nodes;
       this.reconcileImagesCache();
+      this._nodeIndex = undefined;
+      this._nodeIndexDirty = true;
     }
     if (options.nodes != undefined || options.links != undefined) {
       this.updateData(alpha, clearCache, precompute);
@@ -407,6 +416,7 @@ export class GraphCanvas<
       this.linkOptionsCache.length = 0;
       this.cachedNodeLabel.length = 0;
       this.cachedNodeText.length = 0;
+      this._nodeIndexDirty = true;
     } else if (isArray(keys)) {
       for (const key of keys) {
         switch (key) {
@@ -420,6 +430,7 @@ export class GraphCanvas<
           }
           case GRAPH_CACHE_TYPE.NodeOptions: {
             this.nodeOptionsCache.length = 0;
+            this._nodeIndexDirty = true;
             break;
           }
           case GRAPH_CACHE_TYPE.LinkOptions: {
@@ -510,6 +521,7 @@ export class GraphCanvas<
       Parameters<typeof initSimulationForces>,
       ReturnType<typeof initSimulationForces>
     >(this);
+    this._nodeIndexDirty = true;
     this.simulation.restart();
     this.tick();
   };
@@ -542,6 +554,8 @@ export class GraphCanvas<
       clearTimeout(this._debouncedDrawId);
       this._debouncedDrawId = undefined;
     }
+    this._nodeIndex = undefined;
+    this._nodeIndexDirty = true;
     if (this.simulation) {
       this.simulation.stop();
       this.simulation = undefined;

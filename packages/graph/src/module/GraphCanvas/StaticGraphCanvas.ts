@@ -105,6 +105,8 @@ export class StaticGraphCanvas<
     if (options.nodes != undefined) {
       this.nodes = options.nodes;
       this.reconcileImagesCache();
+      this._nodeIndex = undefined;
+      this._nodeIndexDirty = true;
     }
     if (options.nodes != undefined || options.links != undefined) {
       this.updateData(undefined, clearCache);
