@@ -1,15 +1,21 @@
 import { isNumber } from "@krainovsd/js-helpers";
 import type { GraphCanvas } from "../GraphCanvas";
 import { isNodeVisible, nodeFade, nodeHighlight } from "../lib";
-import type { Area, DeferredDraw, NodeDrawBatch, NodeInterface, NodeTextDrawBatch } from "../types";
+import type {
+  Area,
+  DeferredDraw,
+  NodeDrawStyleGroup,
+  NodeInterface,
+  NodeTextDrawStyleGroup,
+} from "../types";
 
 export function getDrawNode<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(
-  nodeBatch: Record<string, NodeDrawBatch[]>,
-  nodeImageBatch: Record<string, NodeDrawBatch[]>,
-  textBatch: Record<string, Record<string, NodeTextDrawBatch[]>>,
+  nodeBatch: Record<string, NodeDrawStyleGroup>,
+  nodeImageBatch: Record<string, NodeDrawStyleGroup>,
+  textBatch: Record<string, Record<string, NodeTextDrawStyleGroup>>,
   deferredNodeRender: DeferredDraw[],
   deferredTextRender: DeferredDraw[],
   area: Area,
@@ -191,14 +197,20 @@ export function getDrawNode<
     node._visible = true;
 
     const nodeBatchKey = `${alpha}|${borderColor}|${borderWidth}|${color}`;
-    let nodeGroup: NodeDrawBatch[];
+    let nodeGroup: NodeDrawStyleGroup | undefined;
     let image: HTMLImageElement | undefined;
     if (!node.image) {
-      nodeBatch[nodeBatchKey] ??= [];
       nodeGroup = nodeBatch[nodeBatchKey];
+      if (!nodeGroup) {
+        nodeGroup = { alpha, bcolor: borderColor, width: borderWidth, color, items: [] };
+        nodeBatch[nodeBatchKey] = nodeGroup;
+      }
     } else {
-      nodeImageBatch[nodeBatchKey] ??= [];
       nodeGroup = nodeImageBatch[nodeBatchKey];
+      if (!nodeGroup) {
+        nodeGroup = { alpha, bcolor: borderColor, width: borderWidth, color, items: [] };
+        nodeImageBatch[nodeBatchKey] = nodeGroup;
+      }
       if (node.image instanceof HTMLImageElement) {
         image = node.image;
       } else {
@@ -212,7 +224,7 @@ export function getDrawNode<
         image = cachedImage;
       }
     }
-    nodeGroup.push({
+    nodeGroup.items.push({
       shape: nodeOptions.shape,
       x: node.x,
       y: node.y,
@@ -233,11 +245,19 @@ export function getDrawNode<
       textBatch[font] ??= {};
       const fontBatch = textBatch[font];
       const textBatchKey = `${labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`;
-      fontBatch[textBatchKey] ??= [];
-      const textGroup = fontBatch[textBatchKey];
+      let textGroup = fontBatch[textBatchKey];
+      if (!textGroup) {
+        textGroup = {
+          alpha: labelAlpha,
+          align: nodeOptions.labelAlign,
+          color: nodeOptions.labelColor,
+          items: [],
+        };
+        fontBatch[textBatchKey] = textGroup;
+      }
       for (let i = 0; i < labelLines.length; i++) {
         const line = labelLines[i];
-        textGroup.push({
+        textGroup.items.push({
           text: line,
           x: node.x,
           y: y + i * textSize + i * nodeOptions.textGap,
@@ -287,11 +307,19 @@ export function getDrawNode<
       textBatch[font] ??= {};
       const fontBatch = textBatch[font];
       const textBatchKey = `${textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`;
-      fontBatch[textBatchKey] ??= [];
-      const textGroup = fontBatch[textBatchKey];
+      let textGroup = fontBatch[textBatchKey];
+      if (!textGroup) {
+        textGroup = {
+          alpha: textAlpha,
+          align: nodeOptions.textAlign,
+          color: nodeOptions.textColor,
+          items: [],
+        };
+        fontBatch[textBatchKey] = textGroup;
+      }
       for (let i = 0; i < textLines.length; i++) {
         const line = textLines[i];
-        textGroup.push({
+        textGroup.items.push({
           text: line,
           x: node.x + textShiftX,
           y: y + i * textSize + i * nodeOptions.textGap,

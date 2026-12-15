@@ -37,10 +37,25 @@ export type NodeDrawBatch = {
   image: HTMLImageElement | undefined;
 };
 
+export type NodeDrawStyleGroup = {
+  alpha: number;
+  bcolor: string;
+  width: number;
+  color: string;
+  items: NodeDrawBatch[];
+};
+
 export type NodeTextDrawBatch = {
   text: string;
   x: number;
   y: number;
+};
+
+export type NodeTextDrawStyleGroup = {
+  alpha: number;
+  align: string;
+  color: string;
+  items: NodeTextDrawBatch[];
 };
 
 export type DeferredDraw = () => void;

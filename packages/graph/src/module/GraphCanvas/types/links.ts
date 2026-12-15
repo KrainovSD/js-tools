@@ -50,10 +50,24 @@ export type LinkDrawBatch = {
   yControl: number;
 };
 
+export type LinkDrawStyleGroup = {
+  alpha: number;
+  color: string;
+  width: number;
+  items: LinkDrawBatch[];
+};
+
 export type LinkParticleDrawBatch = {
   x: number;
   y: number;
   r: number;
+};
+
+export type LinkParticleDrawStyleGroup = {
+  bcolor: string;
+  width: number;
+  color: string;
+  items: LinkParticleDrawBatch[];
 };
 
 export type LinkArrowDrawBatch = {
@@ -61,4 +75,12 @@ export type LinkArrowDrawBatch = {
   y: number;
   size: number;
   angle: number;
+};
+
+export type LinkArrowDrawStyleGroup = {
+  alpha: number;
+  bcolor: string;
+  width: number;
+  color: string;
+  items: LinkArrowDrawBatch[];
 };

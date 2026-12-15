@@ -3,19 +3,19 @@ import { calculateLinkPositionByNode, getParticlePosition, linkFade, linkHighlig
 import { calculateCurveLinkPositionByNode } from "../lib/utils/calculate-curve-link-position-by-node";
 import { approximateQuadraticBezierLength } from "../lib/utils/get-particle-position";
 import type {
-  LinkArrowDrawBatch,
-  LinkDrawBatch,
+  LinkArrowDrawStyleGroup,
+  LinkDrawStyleGroup,
   LinkInterface,
   LinkParticle,
-  LinkParticleDrawBatch,
+  LinkParticleDrawStyleGroup,
 } from "../types";
 
 export function getDrawLink<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(
-  linkBatch: Record<string, LinkDrawBatch[]>,
-  arrowBatch: Record<string, LinkArrowDrawBatch[]>,
+  linkBatch: Record<string, LinkDrawStyleGroup>,
+  arrowBatch: Record<string, LinkArrowDrawStyleGroup>,
   highlightedLinkIndexes: number[],
 ) {
   return function drawLink(
@@ -147,8 +147,11 @@ export function getDrawLink<
 
     /** Link */
     const linkBatchKey = `${alpha}|${color}|${width}`;
-    linkBatch[linkBatchKey] ??= [];
-    const linkGroup = linkBatch[linkBatchKey];
+    let linkGroup = linkBatch[linkBatchKey];
+    if (!linkGroup) {
+      linkGroup = { alpha, color, width, items: [] };
+      linkBatch[linkBatchKey] = linkGroup;
+    }
     let xStart = link.source.x;
     let yStart = link.source.y;
     let xEnd = link.target.x;
@@ -190,7 +193,7 @@ export function getDrawLink<
       link._ax = xEndArrow;
       link._ay = yEndArrow;
       link._distance = linkDistance;
-      linkGroup.push({ curve: false, xStart, yStart, xEnd, yEnd, xControl, yControl });
+      linkGroup.items.push({ curve: false, xStart, yStart, xEnd, yEnd, xControl, yControl });
     } else {
       const position = calculateCurveLinkPositionByNode(
         xStart,
@@ -210,14 +213,16 @@ export function getDrawLink<
       yControl = position.yControl;
       xEndArrow = position.xEndArrow;
       yEndArrow = position.yEndArrow;
-      linkDistance = approximateQuadraticBezierLength(
-        position.xStart,
-        position.yStart,
-        position.xControl,
-        position.yControl,
-        position.xEnd,
-        position.yEnd,
-      );
+      if (this.linkSettings.particles && (currentNodeHighlighted || currentLinkHighlighted)) {
+        linkDistance = approximateQuadraticBezierLength(
+          position.xStart,
+          position.yStart,
+          position.xControl,
+          position.yControl,
+          position.xEnd,
+          position.yEnd,
+        );
+      }
       link._x1 = position.xStart;
       link._y1 = position.yStart;
       link._x2 = position.xEnd;
@@ -227,7 +232,7 @@ export function getDrawLink<
       link._ax = position.xEndArrow;
       link._ay = position.yEndArrow;
       link._distance = linkDistance;
-      linkGroup.push({ curve: true, xStart, yStart, xEnd, yEnd, xControl, yControl });
+      linkGroup.items.push({ curve: true, xStart, yStart, xEnd, yEnd, xControl, yControl });
     }
 
     if (currentLinkHighlighted || currentNodeHighlighted) {
@@ -249,9 +254,18 @@ export function getDrawLink<
         }
       }
       const arrowBatchKey = `${arrowAlpha}|${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`;
-      arrowBatch[arrowBatchKey] ??= [];
-      const arrowGroup = arrowBatch[arrowBatchKey];
-      arrowGroup.push({
+      let arrowGroup = arrowBatch[arrowBatchKey];
+      if (!arrowGroup) {
+        arrowGroup = {
+          alpha: arrowAlpha,
+          bcolor: arrowBorderColor,
+          width: arrowBorderWidth,
+          color: arrowColor,
+          items: [],
+        };
+        arrowBatch[arrowBatchKey] = arrowGroup;
+      }
+      arrowGroup.items.push({
         x: xEndArrow,
         y: yEndArrow,
         size: arrowSize,
@@ -267,11 +281,12 @@ export function getDrawLink<
 export function getParticles<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
->(particleBatch: Record<string, LinkParticleDrawBatch[]>, now: number) {
+>(particleBatch: Record<string, LinkParticleDrawStyleGroup>) {
   return function drawParticles(
     this: GraphCanvas<NodeData, LinkData>,
     link: LinkInterface<NodeData, LinkData>,
     index: number,
+    now: number,
   ) {
     const linkOptions = this.linkOptionsCache[index];
     if (!link._distance || !linkOptions) {
@@ -293,8 +308,16 @@ export function getParticles<
       this.particles[index] = particles;
     }
     const particleBatchKey = `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
-    particleBatch[particleBatchKey] ??= [];
-    const particleGroup = particleBatch[particleBatchKey];
+    let particleGroup = particleBatch[particleBatchKey];
+    if (!particleGroup) {
+      particleGroup = {
+        bcolor: linkOptions.particleBorderColor,
+        width: linkOptions.particleBorderWidth,
+        color: linkOptions.particleColor,
+        items: [],
+      };
+      particleBatch[particleBatchKey] = particleGroup;
+    }
     this.particles[index].forEach((particle, _, particles) => {
       if (!this.context) return;
       getParticlePosition({
@@ -311,7 +334,7 @@ export function getParticles<
         now,
       });
       if (particle.x != undefined && particle.y != undefined) {
-        particleGroup.push({ x: particle.x, y: particle.y, r: linkOptions.particleRadius });
+        particleGroup.items.push({ x: particle.x, y: particle.y, r: linkOptions.particleRadius });
       }
     });
   };

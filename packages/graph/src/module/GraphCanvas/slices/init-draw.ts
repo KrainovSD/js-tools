@@ -3,11 +3,11 @@ import type { GraphCanvas } from "../GraphCanvas";
 import type {
   Area,
   DeferredDraw,
-  LinkArrowDrawBatch,
-  LinkDrawBatch,
-  LinkParticleDrawBatch,
-  NodeDrawBatch,
-  NodeTextDrawBatch,
+  LinkArrowDrawStyleGroup,
+  LinkDrawStyleGroup,
+  LinkParticleDrawStyleGroup,
+  NodeDrawStyleGroup,
+  NodeTextDrawStyleGroup,
 } from "../types";
 import { getDrawLink, getParticles } from "./draw-links";
 import { getDrawNode } from "./draw-nodes";
@@ -15,20 +15,24 @@ import { getDrawNode } from "./draw-nodes";
 const COS_PI_6 = 0.8660254037844386;
 const SIN_PI_6 = 0.5;
 
-function clearBatch<T>(batch: Record<string, T[]>) {
+const EMPTY_DASH: number[] = [];
+
+type StyleGroup = { items: unknown[] };
+
+function clearBatch<T extends StyleGroup>(batch: Record<string, T>) {
   // eslint-disable-next-line guard-for-in
   for (const key in batch) {
-    batch[key].length = 0;
+    batch[key].items.length = 0;
   }
 }
 
-function clearNestedBatch<T>(batch: Record<string, Record<string, T[]>>) {
+function clearNestedBatch<T extends StyleGroup>(batch: Record<string, Record<string, T>>) {
   // eslint-disable-next-line guard-for-in
   for (const outerKey in batch) {
     const inner = batch[outerKey];
     // eslint-disable-next-line guard-for-in
     for (const innerKey in inner) {
-      inner[innerKey].length = 0;
+      inner[innerKey].items.length = 0;
     }
   }
 }
@@ -37,15 +41,26 @@ export function initDraw<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(this: GraphCanvas<NodeData, LinkData>) {
-  const nodeBatch: Record<string, NodeDrawBatch[]> = {};
-  const nodeImageBatch: Record<string, NodeDrawBatch[]> = {};
-  const textBatch: Record<string, Record<string, NodeTextDrawBatch[]>> = {};
+  const nodeBatch: Record<string, NodeDrawStyleGroup> = {};
+  const nodeImageBatch: Record<string, NodeDrawStyleGroup> = {};
+  const textBatch: Record<string, Record<string, NodeTextDrawStyleGroup>> = {};
   const deferredNodeDraw: DeferredDraw[] = [];
   const deferredTextDraw: DeferredDraw[] = [];
-  const linkBatch: Record<string, LinkDrawBatch[]> = {};
-  const particleBatch: Record<string, LinkParticleDrawBatch[]> = {};
-  const arrowBatch: Record<string, LinkArrowDrawBatch[]> = {};
+  const linkBatch: Record<string, LinkDrawStyleGroup> = {};
+  const particleBatch: Record<string, LinkParticleDrawStyleGroup> = {};
+  const arrowBatch: Record<string, LinkArrowDrawStyleGroup> = {};
   const highlightedLinkIndexes: number[] = [];
+  const area: Area = { left: 0, right: 0, top: 0, bottom: 0 };
+  const drawNode = getDrawNode<NodeData, LinkData>(
+    nodeBatch,
+    nodeImageBatch,
+    textBatch,
+    deferredNodeDraw,
+    deferredTextDraw,
+    area,
+  );
+  const drawLink = getDrawLink<NodeData, LinkData>(linkBatch, arrowBatch, highlightedLinkIndexes);
+  const drawParticles = getParticles<NodeData, LinkData>(particleBatch);
 
   function draw(this: GraphCanvas<NodeData, LinkData>) {
     if (!this.context) return;
@@ -64,12 +79,10 @@ export function initDraw<
     const useBatchesCache = steadyHover && !this._batchesDirty;
     clearBatch(particleBatch);
     const k = this.areaTransform.k;
-    const area: Area = {
-      left: -this.areaTransform.x / k,
-      right: (this.width - this.areaTransform.x) / k,
-      top: -this.areaTransform.y / k,
-      bottom: (this.height - this.areaTransform.y) / k,
-    };
+    area.left = -this.areaTransform.x / k;
+    area.right = (this.width - this.areaTransform.x) / k;
+    area.top = -this.areaTransform.y / k;
+    area.bottom = (this.height - this.areaTransform.y) / k;
     this.context.save();
     this.context.clearRect(0, 0, this.width, this.height);
     this.context.translate(this.areaTransform.x, this.areaTransform.y);
@@ -84,27 +97,14 @@ export function initDraw<
       clearBatch(arrowBatch);
       highlightedLinkIndexes.length = 0;
       this._batchesDirty = !steadyHover;
-      this.nodes.forEach(
-        getDrawNode<NodeData, LinkData>(
-          nodeBatch,
-          nodeImageBatch,
-          textBatch,
-          deferredNodeDraw,
-          deferredTextDraw,
-          area,
-        ),
-        this,
-      );
-      this.links.forEach(
-        getDrawLink<NodeData, LinkData>(linkBatch, arrowBatch, highlightedLinkIndexes),
-        this,
-      );
+      this.nodes.forEach(drawNode, this);
+      this.links.forEach(drawLink, this);
     }
     if (this.linkSettings.particles) {
-      const drawParticles = getParticles<NodeData, LinkData>(particleBatch, performance.now());
+      const now = performance.now();
       for (let i = 0; i < highlightedLinkIndexes.length; i++) {
         const index = highlightedLinkIndexes[i];
-        drawParticles.call(this, this.links[index], index);
+        drawParticles.call(this, this.links[index], index, now);
       }
     }
     paintLinkBatch(this.context, linkBatch);
@@ -141,19 +141,21 @@ export function initDraw<
   return draw.bind(this);
 }
 
-function paintLinkBatch(context: CanvasRenderingContext2D, batch: Record<string, LinkDrawBatch[]>) {
-  const keys = Object.keys(batch);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
+function paintLinkBatch(
+  context: CanvasRenderingContext2D,
+  batch: Record<string, LinkDrawStyleGroup>,
+) {
+  // eslint-disable-next-line guard-for-in
+  for (const key in batch) {
     const group = batch[key];
-    const [alpha, color, width] = key.split("|");
     context.beginPath();
-    context.globalAlpha = +alpha;
-    context.strokeStyle = color;
-    context.lineWidth = +width;
-    context.setLineDash([]);
-    for (let j = 0; j < group.length; j++) {
-      const item = group[j];
+    context.globalAlpha = group.alpha;
+    context.strokeStyle = group.color;
+    context.lineWidth = group.width;
+    context.setLineDash(EMPTY_DASH);
+    const items = group.items;
+    for (let j = 0; j < items.length; j++) {
+      const item = items[j];
       if (!item.curve) {
         context.moveTo(item.xStart, item.yStart);
         context.lineTo(item.xEnd, item.yEnd);
@@ -168,25 +170,24 @@ function paintLinkBatch(context: CanvasRenderingContext2D, batch: Record<string,
 
 function paintParticleBatch(
   context: CanvasRenderingContext2D,
-  batch: Record<string, LinkParticleDrawBatch[]>,
+  batch: Record<string, LinkParticleDrawStyleGroup>,
 ) {
-  const keys = Object.keys(batch);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
+  // eslint-disable-next-line guard-for-in
+  for (const key in batch) {
     const group = batch[key];
-    const [bcolor, width, color] = key.split("|");
     context.beginPath();
     context.globalAlpha = 1;
-    context.strokeStyle = bcolor;
-    context.lineWidth = +width;
-    context.fillStyle = color;
-    for (let j = 0; j < group.length; j++) {
-      const item = group[j];
+    context.strokeStyle = group.bcolor;
+    context.lineWidth = group.width;
+    context.fillStyle = group.color;
+    const items = group.items;
+    for (let j = 0; j < items.length; j++) {
+      const item = items[j];
       context.moveTo(item.x + item.r, item.y);
       context.arc(item.x, item.y, item.r, 0, Math.PI * 2);
     }
     context.fill();
-    if (+width > 0) {
+    if (group.width > 0) {
       context.stroke();
     }
   }
@@ -194,20 +195,19 @@ function paintParticleBatch(
 
 function paintArrowBatch(
   context: CanvasRenderingContext2D,
-  batch: Record<string, LinkArrowDrawBatch[]>,
+  batch: Record<string, LinkArrowDrawStyleGroup>,
 ) {
-  const keys = Object.keys(batch);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
+  // eslint-disable-next-line guard-for-in
+  for (const key in batch) {
     const group = batch[key];
-    const [alpha, bcolor, width, color] = key.split("|");
     context.beginPath();
-    context.globalAlpha = +alpha;
-    context.strokeStyle = bcolor;
-    context.lineWidth = +width;
-    context.fillStyle = color;
-    for (let j = 0; j < group.length; j++) {
-      const item = group[j];
+    context.globalAlpha = group.alpha;
+    context.strokeStyle = group.bcolor;
+    context.lineWidth = group.width;
+    context.fillStyle = group.color;
+    const items = group.items;
+    for (let j = 0; j < items.length; j++) {
+      const item = items[j];
       context.moveTo(item.x, item.y);
       const cosA = Math.cos(item.angle);
       const sinA = Math.sin(item.angle);
@@ -220,7 +220,7 @@ function paintArrowBatch(
       context.closePath();
     }
     context.fill();
-    if (+width > 0) {
+    if (group.width > 0) {
       context.stroke();
     }
   }
@@ -228,21 +228,20 @@ function paintArrowBatch(
 
 function paintNodeBatch(
   context: CanvasRenderingContext2D,
-  batch: Record<string, NodeDrawBatch[]>,
+  batch: Record<string, NodeDrawStyleGroup>,
   textNodeDebug: boolean,
 ) {
-  const keys = Object.keys(batch);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
+  // eslint-disable-next-line guard-for-in
+  for (const key in batch) {
     const group = batch[key];
-    const [alpha, bcolor, width, color] = key.split("|");
     context.beginPath();
-    context.globalAlpha = +alpha;
-    context.strokeStyle = bcolor;
-    context.lineWidth = +width;
-    context.fillStyle = color;
-    for (let j = 0; j < group.length; j++) {
-      const item = group[j];
+    context.globalAlpha = group.alpha;
+    context.strokeStyle = group.bcolor;
+    context.lineWidth = group.width;
+    context.fillStyle = group.color;
+    const items = group.items;
+    for (let j = 0; j < items.length; j++) {
+      const item = items[j];
       switch (item.shape) {
         case "circle": {
           context.moveTo(item.x + item.radius, item.y);
@@ -275,7 +274,7 @@ function paintNodeBatch(
       }
     }
     context.fill();
-    if (+width > 0) {
+    if (group.width > 0) {
       context.stroke();
     }
   }
@@ -283,19 +282,18 @@ function paintNodeBatch(
 
 function paintNodeImageBatch(
   context: CanvasRenderingContext2D,
-  batch: Record<string, NodeDrawBatch[]>,
+  batch: Record<string, NodeDrawStyleGroup>,
 ) {
-  const keys = Object.keys(batch);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
+  // eslint-disable-next-line guard-for-in
+  for (const key in batch) {
     const group = batch[key];
-    const [alpha, bcolor, width, color] = key.split("|");
-    context.globalAlpha = +alpha;
-    context.strokeStyle = bcolor;
-    context.lineWidth = +width;
-    context.fillStyle = color;
-    for (let j = 0; j < group.length; j++) {
-      const item = group[j];
+    context.globalAlpha = group.alpha;
+    context.strokeStyle = group.bcolor;
+    context.lineWidth = group.width;
+    context.fillStyle = group.color;
+    const items = group.items;
+    for (let j = 0; j < items.length; j++) {
+      const item = items[j];
       if (!item.image) continue;
       context.beginPath();
       switch (item.shape) {
@@ -339,7 +337,7 @@ function paintNodeImageBatch(
           continue;
         }
       }
-      if (+width > 0) {
+      if (group.width > 0) {
         context.stroke();
       }
     }
@@ -348,23 +346,21 @@ function paintNodeImageBatch(
 
 function paintTextBatch(
   context: CanvasRenderingContext2D,
-  batch: Record<string, Record<string, NodeTextDrawBatch[]>>,
+  batch: Record<string, Record<string, NodeTextDrawStyleGroup>>,
 ) {
-  const keys = Object.keys(batch);
-  for (let i = 0; i < keys.length; i++) {
-    const font = keys[i];
+  // eslint-disable-next-line guard-for-in
+  for (const font in batch) {
     const fontGroup = batch[font];
-    const innerKeys = Object.keys(fontGroup);
     context.font = font;
-    for (let j = 0; j < innerKeys.length; j++) {
-      const key = innerKeys[j];
+    // eslint-disable-next-line guard-for-in
+    for (const key in fontGroup) {
       const group = fontGroup[key];
-      const [alpha, align, color] = key.split("|");
-      context.globalAlpha = +alpha;
-      context.textAlign = align as CanvasTextAlign;
-      context.fillStyle = color;
-      for (let k = 0; k < group.length; k++) {
-        const item = group[k];
+      context.globalAlpha = group.alpha;
+      context.textAlign = group.align as CanvasTextAlign;
+      context.fillStyle = group.color;
+      const items = group.items;
+      for (let k = 0; k < items.length; k++) {
+        const item = items[k];
         context.fillText(item.text, item.x, item.y);
       }
     }
