@@ -18,10 +18,6 @@ export type ForceSettingsInterface<
   centerForce?: boolean;
   collideForce?: boolean;
   linkForce?: boolean;
-  collideOffMax?: {
-    nodes: number;
-    links: number;
-  };
   collideRadius?: NodeIterationPropsNoThisInterface<NodeData> | number | null;
   collideAdditionalRadius?: number;
   collideStrength?: number;
@@ -39,4 +35,5 @@ export type ForceSettingsInterface<
   xStrength?: NodeIterationPropsNoThisInterface<NodeData> | number;
   yPosition?: NodeIterationPropsNoThisInterface<NodeData> | number;
   yStrength?: NodeIterationPropsNoThisInterface<NodeData> | number;
+  simulationWorkerFactory?: (() => Worker) | null;
 } & PrecomputeForceSettingsInterface;

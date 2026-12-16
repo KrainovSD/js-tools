@@ -21,7 +21,6 @@ export const FORCE_SETTINGS: Required<
   collideIterations: 1,
   chargeDistanceMax: 800,
   chargeTheta: 1.1,
-  collideOffMax: { links: 0, nodes: 0 },
   chargeStrength: -40,
   chargeDistanceMin: 1,
   xPosition: 0,
@@ -32,6 +31,7 @@ export const FORCE_SETTINGS: Required<
   linkIterations: 1,
   linkStrength: 1,
   collideRadius: null,
+  simulationWorkerFactory: null,
 };
 
 export const PERFORMANCE_FORCE_SETTINGS: Required<

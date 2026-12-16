@@ -51,7 +51,7 @@ export class StaticGraphCanvas<
       GraphCanvas<NodeData, LinkData>,
       Parameters<typeof initDnd>,
       ReturnType<typeof initDnd>
-    >(this, true);
+    >(this);
     initZoom.call<
       StaticGraphCanvas<NodeData, LinkData>,
       Parameters<typeof initZoom>,

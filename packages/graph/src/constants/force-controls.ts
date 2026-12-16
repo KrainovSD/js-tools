@@ -12,6 +12,12 @@ export const FORCE_CONTROLS: GraphSettingsInputInterface<
     type: "checkbox",
   },
   {
+    id: "simulationWorkerFactory",
+    initialValue: false,
+    label: "Симуляция в воркере",
+    type: "checkbox",
+  },
+  {
     id: "collideForce",
     type: "checkbox",
     label: "Сила отталкивания",

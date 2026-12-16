@@ -1,5 +1,4 @@
 import { isArray } from "@krainovsd/js-helpers";
-import { forceLink } from "d3-force";
 import type { Quadtree } from "d3-quadtree";
 import { select as d3Select } from "d3-selection";
 import { ZoomTransform, zoom, zoomIdentity } from "d3-zoom";
@@ -14,10 +13,10 @@ import {
   listenersGetter,
   nodeSettingsGetter,
 } from "./lib";
+import { resolveForceConfig } from "./lib/simulation/simulations.lib";
 import {
   exportToSvgSlice,
   initArea,
-  initCollideForce,
   initDnd,
   initDraw,
   initPointer,
@@ -162,14 +161,11 @@ export class GraphCanvas<
   protected selectionRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
 
   protected areaRect: DOMRect | undefined;
-  // protected get areaRect() {
-  //   return this.area?.getBoundingClientRect();
-  // }
 
   protected get simulationWorking() {
-    const simulationAlpha = this.simulation?.alpha?.() ?? 0;
-    const simulationAlphaMin = this.simulation?.alphaMin?.() ?? 0;
-    const simulationAlphaDecay = this.simulation?.alphaDecay?.() ?? 0;
+    const simulationAlpha = this.simulation?.alpha() ?? 0;
+    const simulationAlphaMin = this.simulation?.alphaMin() ?? 0;
+    const simulationAlphaDecay = this.simulation?.alphaDecay() ?? 0;
     const force = (simulationAlpha - simulationAlphaMin) / simulationAlphaDecay;
 
     return force > 0;
@@ -373,12 +369,11 @@ export class GraphCanvas<
       } else {
         this.clearCache(clearCache);
       }
-
-      initCollideForce.call<
+      initSimulationForces.call<
         GraphCanvas<NodeData, LinkData>,
-        Parameters<typeof initCollideForce>,
-        ReturnType<typeof initCollideForce>
-      >(this, true);
+        Parameters<typeof initSimulationForces>,
+        ReturnType<typeof initSimulationForces>
+      >(this);
     }
 
     if (options.forceSettings) {
@@ -502,28 +497,23 @@ export class GraphCanvas<
     >(this);
     this.simulation.stop();
     this.simulation.alpha(nextAlpha);
-
-    const startTime = performance.now();
-    let ticks = 0;
-    while (
-      performance.now() - startTime < settings.precomputeMaxTimeMs &&
-      ticks < settings.precomputeMaxTicks
-    ) {
-      this.simulation.tick(1);
-      ticks++;
-      if (this.simulation.alpha() <= this.simulation.alphaMin()) break;
-    }
-    if (settings.precomputeDisableForcesAfter) {
-      this.forceSettings = forceSettingsGetter({ forces: false }, this.forceSettings);
-    }
-    initSimulationForces.call<
-      GraphCanvas<NodeData, LinkData>,
-      Parameters<typeof initSimulationForces>,
-      ReturnType<typeof initSimulationForces>
-    >(this);
-    this._nodeIndexDirty = true;
-    this.simulation.restart();
-    this.tick();
+    const simulation = this.simulation;
+    void simulation
+      .precompute(settings.precomputeMaxTicks, settings.precomputeMaxTimeMs)
+      .then(() => {
+        if (this.simulation !== simulation) return;
+        if (settings.precomputeDisableForcesAfter) {
+          this.forceSettings = forceSettingsGetter({ forces: false }, this.forceSettings);
+          initSimulationForces.call<
+            GraphCanvas<NodeData, LinkData>,
+            Parameters<typeof initSimulationForces>,
+            ReturnType<typeof initSimulationForces>
+          >(this);
+        }
+        this._nodeIndexDirty = true;
+        simulation.restart();
+        this.tick();
+      });
   };
 
   startSimulation = (alpha: number = 0.3) => {
@@ -557,7 +547,7 @@ export class GraphCanvas<
     this._nodeIndex = undefined;
     this._nodeIndexDirty = true;
     if (this.simulation) {
-      this.simulation.stop();
+      this.simulation.destroy();
       this.simulation = undefined;
     }
     this._infiniteSimulation = false;
@@ -666,14 +656,25 @@ export class GraphCanvas<
   };
 
   protected updateSimulation = (precompute: boolean = false) => {
-    if (this.simulation) {
-      initSimulationForces.call<
+    if (!this.simulation) return;
+    const workerMode = !!this.forceSettings.simulationWorkerFactory;
+    if (workerMode !== this.simulation.isWorker) {
+      this.simulation.destroy();
+      this.simulation = undefined;
+      initSimulation.call<
         GraphCanvas<NodeData, LinkData>,
-        Parameters<typeof initSimulationForces>,
-        ReturnType<typeof initSimulationForces>
+        Parameters<typeof initSimulation>,
+        ReturnType<typeof initSimulation>
       >(this);
       this.restart(1, { precompute });
+      return;
     }
+    initSimulationForces.call<
+      GraphCanvas<NodeData, LinkData>,
+      Parameters<typeof initSimulationForces>,
+      ReturnType<typeof initSimulationForces>
+    >(this);
+    this.restart(1, { precompute });
   };
 
   protected init = () => {
@@ -746,34 +747,18 @@ export class GraphCanvas<
     if (clearCache) {
       this.clearCache(clearCache);
     }
-
     if (this.simulation) {
-      initCollideForce.call<
-        GraphCanvas<NodeData, LinkData>,
-        Parameters<typeof initCollideForce>,
-        ReturnType<typeof initCollideForce>
-      >(this, false);
-
-      this.simulation.nodes(this.nodes).force(
-        "link",
-        forceLink<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>(this.links)
-          .id(this.nodeSettings.idGetter.bind(this))
-          .distance(
-            this.forceSettings.forces && this.forceSettings.linkForce
-              ? this.forceSettings.linkDistance
-              : 0,
-          )
-          .strength(
-            this.forceSettings.forces && this.forceSettings.linkForce
-              ? this.forceSettings.linkStrength
-              : 0,
-          )
-          .iterations(
-            this.forceSettings.forces && this.forceSettings.linkForce
-              ? this.forceSettings.linkIterations
-              : 0,
-          ),
-      );
+      this.simulation.init({
+        nodes: this.nodes,
+        links: this.links,
+        idGetter: this.nodeSettings.idGetter.bind(this),
+        config: resolveForceConfig(
+          this.forceSettings,
+          this.nodes,
+          this.links,
+          this.nodeOptionsCache,
+        ),
+      });
       this.restart(alpha, { precompute });
       initZoom.call<
         GraphCanvas<NodeData, LinkData>,

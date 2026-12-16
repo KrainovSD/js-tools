@@ -5,7 +5,10 @@ const DEV = process.env.NODE_ENV === "development";
 
 export default defineConfig([
   presets.configs.library({
-    input: "./src/index.ts",
+    input: {
+      index: "./src/index.ts",
+      "simulation-worker": "./src/module/GraphCanvas/simulation-worker.ts",
+    },
     cjs: false,
     esm: true,
     singleton: false,
@@ -15,4 +18,8 @@ export default defineConfig([
     withDeps: DEV,
   }),
   presets.configs.types({ input: "./tmp/index.d.ts", output: "./lib/index.d.ts" }),
+  presets.configs.types({
+    input: "./tmp/module/GraphCanvas/simulation-worker.d.ts",
+    output: "./lib/simulation-worker.d.ts",
+  }),
 ]);

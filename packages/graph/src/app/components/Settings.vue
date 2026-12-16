@@ -85,6 +85,19 @@
   function updateSettings(name: keyof GraphSettings, key: string, value: unknown) {
     switch (name) {
       case "forceSettings": {
+        if (key === "simulationWorkerFactory") {
+          forceSettings.value = {
+            ...forceSettings.value,
+            simulationWorkerFactory: value
+              ? () =>
+                  new Worker(
+                    new URL("../../module/GraphCanvas/simulation-worker", import.meta.url),
+                    { type: "module" },
+                  )
+              : undefined,
+          };
+          break;
+        }
         forceSettings.value = { ...forceSettings.value, [key]: value };
         break;
       }

@@ -1,0 +1,276 @@
+import type { NodeInterface } from "../../types";
+import { buildLinkPairs } from "./simulations.lib";
+import type {
+  ForceConfig,
+  GraphSimulation,
+  SimulationInitArgs,
+  SimulationMessage,
+  WorkerSimulationMessage,
+} from "./simulations.model";
+
+export class WorkerSimulation<
+  NodeData extends Record<string, unknown>,
+  LinkData extends Record<string, unknown>,
+> implements GraphSimulation<NodeData, LinkData>
+{
+  readonly isWorker = true;
+
+  private readonly worker: Worker;
+
+  private nodes: NodeInterface<NodeData>[] = [];
+
+  private nodeIndexes = new Map<NodeInterface<NodeData>, number>();
+
+  private nodeCount = 0;
+
+  private alphaValue = 0;
+
+  private alphaMinValue = 0.001;
+
+  private alphaDecayValue = 1 - 0.001 ** (1 / 300);
+
+  private alphaTargetValue = 0;
+
+  private tickCallbacks: (() => void)[] = [];
+
+  private endCallbacks: (() => void)[] = [];
+
+  private precomputeResolve: ((alpha: number) => void) | undefined;
+
+  private inited = false;
+
+  private terminated = false;
+
+  constructor(worker: Worker) {
+    this.worker = worker;
+    this.worker.onmessage = (event: MessageEvent<WorkerSimulationMessage>) => {
+      this.onWorkerMessage(event.data);
+    };
+  }
+
+  private applyPositions(xy: Float64Array) {
+    for (let i = 0; i < this.nodeCount; i++) {
+      const node = this.nodes[i];
+      if (!node) continue;
+      if (node.fx != undefined) {
+        continue;
+      }
+      node.x = xy[i * 2] ?? 0;
+      node.y = xy[i * 2 + 1] ?? 0;
+    }
+  }
+
+  private onWorkerMessage(message: WorkerSimulationMessage) {
+    switch (message.type) {
+      case "ready": {
+        break;
+      }
+      case "tick":
+        this.applyPositions(message.xy);
+        this.alphaValue = message.alpha;
+        this.returnBuffer(message.xy);
+        if (this.tickCallbacks) {
+          for (const callback of this.tickCallbacks) callback();
+        }
+        break;
+      case "end":
+        this.applyPositions(message.xy);
+        this.alphaValue = message.alpha;
+        this.returnBuffer(message.xy);
+        if (this.endCallbacks) {
+          for (const callback of this.endCallbacks) callback();
+        }
+        break;
+      case "precomputed": {
+        this.applyPositions(message.xy);
+        this.alphaValue = message.alpha;
+        this.returnBuffer(message.xy);
+        const resolve = this.precomputeResolve;
+        this.precomputeResolve = undefined;
+        resolve?.(message.alpha);
+        break;
+      }
+      case "error": {
+        console.warn(`[graph] simulation worker error: ${message.message}`);
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+  }
+
+  private returnBuffer(xy: Float64Array) {
+    if (this.terminated) return;
+    try {
+      this.worker.postMessage({ type: "return", xy } satisfies SimulationMessage, [xy.buffer]);
+    } catch (error) {
+      console.warn("[graph] failed to return simulation buffer", error);
+    }
+  }
+
+  private post(message: SimulationMessage, transfer?: Transferable[]) {
+    if (this.terminated) return;
+    try {
+      this.worker.postMessage(message, transfer ?? []);
+    } catch (error) {
+      console.warn("[graph] failed to post to simulation worker", error);
+    }
+  }
+
+  init(args: SimulationInitArgs<NodeData, LinkData>) {
+    this.nodes = args.nodes;
+    this.nodeCount = args.nodes.length;
+    this.nodeIndexes.clear();
+    for (let i = 0; i < this.nodeCount; i++) {
+      const node = args.nodes[i];
+      if (!node) continue;
+      this.nodeIndexes.set(node, i);
+    }
+    this.alphaValue = args.alpha ?? 0;
+    this.inited = true;
+    const xy = this.buildNodeXY(args.nodes);
+    const linkPairs = buildLinkPairs(args.nodes, args.links, args.idGetter);
+    this.post(
+      {
+        type: "init",
+        xy,
+        links: linkPairs,
+        config: args.config,
+        alpha: this.alphaValue,
+        alphaMin: this.alphaMinValue,
+        alphaDecay: this.alphaDecayValue,
+        alphaTarget: this.alphaTargetValue,
+      },
+      [xy.buffer, linkPairs.buffer],
+    );
+  }
+
+  private buildNodeXY(nodes: NodeInterface<NodeData>[]): Float64Array {
+    const xy = new Float64Array(nodes.length * 2);
+    for (let i = 0; i < nodes.length; i++) {
+      xy[i * 2] = nodes[i].x ?? 0;
+      xy[i * 2 + 1] = nodes[i].y ?? 0;
+    }
+    return xy;
+  }
+
+  setConfig(config: ForceConfig) {
+    this.post({ type: "config", config });
+  }
+
+  pin(node: NodeInterface<NodeData>, x: number, y: number) {
+    node.x = x;
+    node.y = y;
+    node.fx = x;
+    node.fy = y;
+    const index = this.nodeIndexes.get(node);
+    if (index == undefined) {
+      return;
+    }
+    this.post({ type: "pin", index, x, y });
+  }
+
+  unpin(node: NodeInterface<NodeData>) {
+    node.fx = null;
+    node.fy = null;
+    const index = this.nodeIndexes.get(node);
+    if (index == undefined) {
+      return;
+    }
+    this.post({ type: "unpin", index });
+  }
+
+  precompute(maxTicks: number, maxTimeMs: number): Promise<number> {
+    return new Promise<number>((resolve) => {
+      this.precomputeResolve = resolve;
+      this.post({ type: "precompute", maxTicks, maxTimeMs });
+    });
+  }
+
+  destroy() {
+    if (this.terminated) {
+      return;
+    }
+    this.terminated = true;
+    this.precomputeResolve = undefined;
+    try {
+      this.worker.terminate();
+    } catch (error) {
+      console.warn("[graph] failed to terminate simulation worker", error);
+    }
+  }
+
+  alpha(): number;
+  alpha(value: number): this;
+  alpha(value?: number): number | this {
+    if (value === undefined) {
+      return this.alphaValue;
+    }
+    this.alphaValue = value;
+    if (this.inited) {
+      this.post({ type: "alpha", value });
+    }
+    return this;
+  }
+
+  alphaMin(): number;
+  alphaMin(value: number): this;
+  alphaMin(value?: number): number | this {
+    if (value === undefined) {
+      return this.alphaMinValue;
+    }
+    this.alphaMinValue = value;
+    if (this.inited) {
+      this.post({ type: "alphaMin", value });
+    }
+    return this;
+  }
+
+  alphaDecay(): number;
+  alphaDecay(value: number): this;
+  alphaDecay(value?: number): number | this {
+    if (value === undefined) {
+      return this.alphaDecayValue;
+    }
+    this.alphaDecayValue = value;
+    if (this.inited) {
+      this.post({ type: "alphaDecay", value });
+    }
+    return this;
+  }
+
+  alphaTarget(): number;
+  alphaTarget(value: number): this;
+  alphaTarget(value?: number): number | this {
+    if (value === undefined) {
+      return this.alphaTargetValue;
+    }
+    this.alphaTargetValue = value;
+    if (this.inited) {
+      this.post({ type: "alphaTarget", value });
+    }
+    return this;
+  }
+
+  restart(): this {
+    this.post({ type: "restart" });
+    return this;
+  }
+
+  stop(): this {
+    this.post({ type: "stop" });
+    return this;
+  }
+
+  tick(): this {
+    this.post({ type: "tick" });
+    return this;
+  }
+
+  on(type: string, callback: () => void): this {
+    if (type === "tick") this.tickCallbacks.push(callback);
+    if (type === "end") this.endCallbacks.push(callback);
+    return this;
+  }
+}

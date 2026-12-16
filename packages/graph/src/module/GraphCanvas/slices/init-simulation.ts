@@ -1,17 +1,9 @@
-import {
-  type ForceLink,
-  forceCenter,
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-} from "d3-force";
 import { getDrawTime, resetDrawTime } from "@/lib";
 import type { GraphCanvas } from "../GraphCanvas";
-import { nodeIterationExtractor } from "../lib";
-import type { LinkInterface, NodeInterface } from "../types";
+import { MainSimulation } from "../lib/simulation/main-simulation";
+import { resolveForceConfig } from "../lib/simulation/simulations.lib";
+import type { GraphSimulation, SimulationInitArgs } from "../lib/simulation/simulations.model";
+import { WorkerSimulation } from "../lib/simulation/worker-simulation";
 import { initZoom } from "./init-zoom";
 
 export function initSimulation<
@@ -19,41 +11,36 @@ export function initSimulation<
   LinkData extends Record<string, unknown>,
 >(this: GraphCanvas<NodeData, LinkData>) {
   if (!this.simulation) {
-    this.simulation = forceSimulation<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>()
-      .nodes(this.nodes)
-      .force(
-        "link",
-        forceLink<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>(this.links).id(
-          this.nodeSettings.idGetter.bind(this),
-        ),
-      )
-      .on("tick", () => {
-        this._batchesDirty = true;
-        this._nodeIndexDirty = true;
-        this.draw();
-      })
-      .on("end", () => {
-        this.listeners.onSimulationEnd?.call?.(this);
-        if (this.area) {
-          initZoom.call<
-            GraphCanvas<NodeData, LinkData>,
-            Parameters<typeof initZoom>,
-            ReturnType<typeof initZoom>
-          >(this, this.areaTransform);
-        }
-        if (this.graphSettings.showDrawTime) {
-          getDrawTime();
-          // eslint-disable-next-line no-console
-          console.log(`nodes: ${this.nodes.length} | links: ${this.links.length}`);
-          resetDrawTime();
-        }
-      })
-      .stop();
-    initSimulationForces.call<
-      GraphCanvas<NodeData, LinkData>,
-      Parameters<typeof initSimulationForces>,
-      ReturnType<typeof initSimulationForces>
-    >(this);
+    const onTick = () => {
+      this._batchesDirty = true;
+      this._nodeIndexDirty = true;
+      this.draw();
+    };
+    const onEnd = () => {
+      this.listeners.onSimulationEnd?.call?.(this);
+      if (this.area) {
+        initZoom.call<
+          GraphCanvas<NodeData, LinkData>,
+          Parameters<typeof initZoom>,
+          ReturnType<typeof initZoom>
+        >(this, this.areaTransform);
+      }
+      if (this.graphSettings.showDrawTime) {
+        getDrawTime();
+        // eslint-disable-next-line no-console
+        console.log(`nodes: ${this.nodes.length} | links: ${this.links.length}`);
+        resetDrawTime();
+      }
+    };
+    this.simulation = createSimulation({
+      workerFactory: this.forceSettings.simulationWorkerFactory,
+      nodes: this.nodes,
+      links: this.links,
+      idGetter: this.nodeSettings.idGetter.bind(this),
+      config: resolveForceConfig(this.forceSettings, this.nodes, this.links, this.nodeOptionsCache),
+      onTick,
+      onEnd,
+    });
   }
 }
 
@@ -61,161 +48,35 @@ export function initSimulationForces<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(this: GraphCanvas<NodeData, LinkData>) {
-  if (!this.simulation) return;
-
-  const linkForce = this.simulation.force("link") as
-    | ForceLink<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>
-    | undefined;
-
-  if (!linkForce) return;
-
-  if ((!this.forceSettings.forces || !this.forceSettings.xForce) && this.simulation.force("x")) {
-    this.simulation.force("x", null);
-  }
-  if ((!this.forceSettings.forces || !this.forceSettings.yForce) && this.simulation.force("y")) {
-    this.simulation.force("y", null);
-  }
-  if (
-    (!this.forceSettings.forces || !this.forceSettings.chargeForce) &&
-    this.simulation.force("charge")
-  ) {
-    this.simulation.force("charge", null);
-  }
-  if (
-    (!this.forceSettings.forces || !this.forceSettings.centerForce) &&
-    this.simulation.force("center")
-  ) {
-    this.simulation.force("center", null);
-  }
-  if (!this.forceSettings.forces || !this.forceSettings.linkForce) {
-    linkForce.distance(0).strength(0).iterations(0);
-  }
-
-  if (this.forceSettings.forces && this.forceSettings.linkForce) {
-    linkForce
-      .distance(this.forceSettings.linkDistance)
-      .strength(this.forceSettings.linkStrength)
-      .iterations(this.forceSettings.linkIterations);
-  }
-  if (this.forceSettings.forces && this.forceSettings.xForce) {
-    this.simulation.force(
-      "x",
-      forceX<NodeInterface<NodeData>>(this.forceSettings.xPosition).strength(
-        this.forceSettings.xStrength,
-      ),
-    );
-  }
-  if (this.forceSettings.forces && this.forceSettings.yForce) {
-    this.simulation.force(
-      "y",
-      forceY<NodeInterface<NodeData>>(this.forceSettings.yPosition).strength(
-        this.forceSettings.yStrength,
-      ),
-    );
-  }
-  if (this.forceSettings.forces && this.forceSettings.chargeForce) {
-    this.simulation.force(
-      "charge",
-      forceManyBody<NodeInterface<NodeData>>()
-        .strength(this.forceSettings.chargeStrength)
-        .distanceMax(this.forceSettings.chargeDistanceMax || Infinity)
-        .distanceMin(this.forceSettings.chargeDistanceMin)
-        .theta(this.forceSettings.chargeTheta),
-    );
-  }
-  if (this.forceSettings.forces && this.forceSettings.centerForce) {
-    this.simulation.force(
-      "center",
-      forceCenter<NodeInterface<NodeData>>(
-        this.forceSettings.centerPosition.x ?? 0,
-        this.forceSettings.centerPosition.y ?? 0,
-      ).strength(this.forceSettings.centerStrength),
-    );
-  }
-
-  initCollideForce.call<
-    GraphCanvas<NodeData, LinkData>,
-    Parameters<typeof initCollideForce>,
-    ReturnType<typeof initCollideForce>
-  >(this, true);
+  this.simulation?.setConfig(
+    resolveForceConfig(this.forceSettings, this.nodes, this.links, this.nodeOptionsCache),
+  );
 }
 
-export function initCollideForce<
+function createSimulation<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
->(this: GraphCanvas<NodeData, LinkData>, forceUpdate: boolean) {
-  if (!this.simulation) return;
-
-  if (
-    (!this.forceSettings.collideForce || !this.forceSettings.forces) &&
-    this.simulation.force("collide")
-  ) {
-    this.simulation.force("collide", null);
-  }
-
-  if (this.forceSettings.forces && this.forceSettings.collideForce) {
-    const isHasMax =
-      this.forceSettings.collideOffMax.links != 0 && this.forceSettings.collideOffMax.nodes != 0;
-    const isMaxCollideNodes =
-      isHasMax && this.forceSettings.collideOffMax.nodes < this.nodes.length;
-    const isMaxCollideLinks =
-      isHasMax && this.forceSettings.collideOffMax.links < this.links.length;
-    if (isMaxCollideNodes && isMaxCollideLinks) {
-      this.simulation.force("collide", null);
-    } else if (!this.simulation.force("collide") || forceUpdate) {
-      this.simulation.force(
-        "collide",
-        forceCollide<NodeInterface<NodeData>>()
-          .radius((node, index) => {
-            const nodeOptions = this.nodeOptionsCache[index];
-            if (!nodeOptions) return 0;
-
-            switch (nodeOptions.shape) {
-              case "circle": {
-                if (this.forceSettings.collideRadius) {
-                  return nodeIterationExtractor(
-                    node,
-                    index,
-                    this.nodes,
-                    this,
-                    this.forceSettings.collideRadius,
-                    undefined,
-                  );
-                }
-
-                return nodeOptions.radius + this.forceSettings.collideAdditionalRadius;
-              }
-              case "square": {
-                return (
-                  Math.sqrt(nodeOptions.width ** 2 + nodeOptions.height ** 2) / 2 +
-                  this.forceSettings.collideAdditionalRadius
-                );
-              }
-              case "text": {
-                return (
-                  Math.sqrt(nodeOptions.width ** 2 + nodeOptions.height ** 2) / 2 +
-                  this.forceSettings.collideAdditionalRadius
-                );
-              }
-              default: {
-                if (this.forceSettings.collideRadius) {
-                  return nodeIterationExtractor(
-                    node,
-                    index,
-                    this.nodes,
-                    this,
-                    this.forceSettings.collideRadius,
-                    undefined,
-                  );
-                }
-
-                return nodeOptions.radius + this.forceSettings.collideAdditionalRadius;
-              }
-            }
-          })
-          .strength(this.forceSettings.collideStrength)
-          .iterations(this.forceSettings.collideIterations),
-      );
+>(
+  args: SimulationInitArgs<NodeData, LinkData> & {
+    workerFactory?: (() => Worker) | null;
+    onTick: () => void;
+    onEnd: () => void;
+  },
+): GraphSimulation<NodeData, LinkData> {
+  if (args.workerFactory) {
+    try {
+      const workerSimulation = new WorkerSimulation<NodeData, LinkData>(args.workerFactory());
+      workerSimulation.on("tick", args.onTick);
+      workerSimulation.on("end", args.onEnd);
+      workerSimulation.init(args);
+      return workerSimulation;
+    } catch (error) {
+      console.warn("[graph] failed to start worker simulation, fallback to main thread", error);
     }
   }
+  const mainSimulation = new MainSimulation<NodeData, LinkData>();
+  mainSimulation.on("tick", args.onTick);
+  mainSimulation.on("end", args.onEnd);
+  mainSimulation.init(args);
+  return mainSimulation;
 }

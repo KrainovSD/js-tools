@@ -1,6 +1,6 @@
 {
   "name": "@krainovsd/graph",
-  "version": "0.15.7",
+  "version": "0.17.0",
   "description": "Krainov graph",
   "type": "module",
   "author": "KrainovSD <denislosev48@gmail.com>",
@@ -15,6 +15,10 @@
     ".": {
       "types": "./lib/index.d.ts",
       "import": "./lib/esm/index.js"
+    },
+    "./simulation-worker": {
+      "types": "./lib/simulation-worker.d.ts",
+      "import": "./lib/esm/simulation-worker.js"
     }
   },
   "keywords": [

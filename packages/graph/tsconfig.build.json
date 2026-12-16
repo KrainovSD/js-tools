@@ -8,7 +8,7 @@
     "baseUrl": "./",
     "plugins": [{ "transform": "typescript-transform-paths", "afterDeclarations": true }]
   },
-  "files": ["src/index.ts"],
+  "files": ["src/index.ts", "src/module/GraphCanvas/simulation-worker.ts"],
   "include": ["src/**/*", "src/typings.d.ts", "src/vite-env.d.ts"],
   "exclude": ["**/*.spec.ts", "src/app"]
 }

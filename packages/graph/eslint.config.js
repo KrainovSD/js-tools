@@ -17,6 +17,7 @@ export default [
     rules: {
       camelcase: "off",
       "max-params": "off",
+      "no-warning-comments": "off",
     },
   },
 ];
