@@ -1,5 +1,6 @@
 import { forceLink, forceSimulation } from "d3-force";
 import type { ForceLink, Simulation } from "d3-force";
+import { SimulationScheduler } from "./lib/simulation/simulation-scheduler";
 import { applyForceConfig } from "./lib/simulation/simulations.lib";
 import type {
   SimulationMessage,
@@ -37,6 +38,28 @@ let workerNodes: WorkerNode[] = [];
 
 let spareBuffer: Float64Array | undefined;
 
+let generation = 0;
+
+const scheduler = new SimulationScheduler(60, runTick);
+
+function runTick() {
+  if (!simulation) return;
+  try {
+    const tickStart = performance.now();
+    simulation.tick();
+    const tickMs = performance.now() - tickStart;
+    emitPositions("tick", tickMs);
+    if (simulation.alpha() < simulation.alphaMin()) {
+      emitPositions("end");
+      return;
+    }
+    scheduler.scheduleTick();
+  } catch (error) {
+    scheduler.stopTicker();
+    scope.postMessage({ type: "error", message: String(error) } satisfies WorkerSimulationMessage);
+  }
+}
+
 function takeBuffer(nodeCount: number): Float64Array {
   if (spareBuffer && spareBuffer.length === nodeCount * 2) {
     const buffer = spareBuffer;
@@ -47,19 +70,31 @@ function takeBuffer(nodeCount: number): Float64Array {
 }
 
 scope.onmessage = (event: MessageEvent<SimulationMessage>) => {
-  const message = event.data;
+  try {
+    handleMessage(event.data);
+  } catch (error) {
+    scope.postMessage({ type: "error", message: String(error) } satisfies WorkerSimulationMessage);
+  }
+};
+
+function handleMessage(message: SimulationMessage) {
   if (message.type === "init") {
-    const nodeCount = message.xy.length / 2;
+    generation = message.generation;
+    scheduler.maxFps = message.maxFps;
+    scheduler.stopTicker();
+    const nodeCount = message.xy.length / 4;
     workerNodes = new Array(nodeCount);
     for (let i = 0; i < nodeCount; i++) {
+      const rawFx = message.xy[i * 4 + 2];
+      const rawFy = message.xy[i * 4 + 3];
       workerNodes[i] = {
         index: i,
-        x: message.xy[i * 2] ?? 0,
-        y: message.xy[i * 2 + 1] ?? 0,
+        x: message.xy[i * 4] ?? 0,
+        y: message.xy[i * 4 + 1] ?? 0,
         vx: 0,
         vy: 0,
-        fx: null,
-        fy: null,
+        fx: rawFx == undefined || Number.isNaN(rawFx) ? null : rawFx,
+        fy: rawFy == undefined || Number.isNaN(rawFy) ? null : rawFy,
       };
     }
     const linkCount = message.links.length / 2;
@@ -74,12 +109,6 @@ scope.onmessage = (event: MessageEvent<SimulationMessage>) => {
     linkForce = forceLink<WorkerNode, WorkerLink>(workerLinks);
     simulation = forceSimulation<WorkerNode, WorkerLink>(workerNodes)
       .force("link", linkForce)
-      .on("tick", () => {
-        emitPositions("tick");
-      })
-      .on("end", () => {
-        emitPositions("end");
-      })
       .alpha(message.alpha)
       .alphaMin(message.alphaMin)
       .alphaDecay(message.alphaDecay)
@@ -114,15 +143,11 @@ scope.onmessage = (event: MessageEvent<SimulationMessage>) => {
       break;
     }
     case "restart": {
-      simulation.restart();
-      break;
-    }
-    case "tick": {
-      simulation.tick(1);
+      scheduler.startTicker();
       break;
     }
     case "stop": {
-      simulation.stop();
+      scheduler.stopTicker();
       break;
     }
     case "pin": {
@@ -160,9 +185,9 @@ scope.onmessage = (event: MessageEvent<SimulationMessage>) => {
       break;
     }
   }
-};
+}
 
-function emitPositions(type: "tick" | "end" | "precomputed") {
+function emitPositions(type: "tick" | "end" | "precomputed", tickMs?: number) {
   if (!simulation) {
     return;
   }
@@ -173,8 +198,10 @@ function emitPositions(type: "tick" | "end" | "precomputed") {
   }
   const message: WorkerSimulationMessage = {
     type,
+    generation,
     xy: buffer,
     alpha: simulation.alpha(),
+    tickMs,
   };
   scope.postMessage(message, { transfer: [buffer.buffer] });
 }

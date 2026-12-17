@@ -1,5 +1,5 @@
-import { getDrawTime, resetDrawTime } from "@/lib";
 import type { GraphCanvas } from "../GraphCanvas";
+import { RollingStats } from "../lib";
 import { MainSimulation } from "../lib/simulation/main-simulation";
 import { resolveForceConfig } from "../lib/simulation/simulations.lib";
 import type { GraphSimulation, SimulationInitArgs } from "../lib/simulation/simulations.model";
@@ -11,9 +11,17 @@ export function initSimulation<
   LinkData extends Record<string, unknown>,
 >(this: GraphCanvas<NodeData, LinkData>) {
   if (!this.simulation) {
-    const onTick = () => {
+    const tickStats = new RollingStats(60);
+    let emittedTick = -1;
+    const onTick = (tickMs: number) => {
       this._batchesDirty = true;
       this._nodeIndexDirty = true;
+      tickStats.push(tickMs);
+      const avgTickMs = Math.round(tickStats.avg * 100) / 100;
+      if (avgTickMs !== emittedTick) {
+        emittedTick = avgTickMs;
+        this.listeners.onAvgSimulationChange?.(avgTickMs);
+      }
       this.draw();
     };
     const onEnd = () => {
@@ -25,21 +33,34 @@ export function initSimulation<
           ReturnType<typeof initZoom>
         >(this, this.areaTransform);
       }
-      if (this.graphSettings.showDrawTime) {
-        getDrawTime();
-        // eslint-disable-next-line no-console
-        console.log(`nodes: ${this.nodes.length} | links: ${this.links.length}`);
-        resetDrawTime();
+    };
+    const onError = (error: unknown) => {
+      console.warn("[graph] simulation failed", error);
+      if (!this.forceSettings.simulationWorkerFactory) {
+        return;
       }
+      this._simulationWorkerFailed = true;
+      this.simulation?.destroy();
+      this.simulation = undefined;
+      initSimulation.call<
+        GraphCanvas<NodeData, LinkData>,
+        Parameters<typeof initSimulation>,
+        ReturnType<typeof initSimulation>
+      >(this);
+      this.restart(1);
     };
     this.simulation = createSimulation({
-      workerFactory: this.forceSettings.simulationWorkerFactory,
+      workerFactory: this._simulationWorkerFailed
+        ? undefined
+        : this.forceSettings.simulationWorkerFactory,
       nodes: this.nodes,
       links: this.links,
       idGetter: this.nodeSettings.idGetter.bind(this),
       config: resolveForceConfig(this.forceSettings, this.nodes, this.links, this.nodeOptionsCache),
+      maxFps: this.graphSettings.maxFps,
       onTick,
       onEnd,
+      onError,
     });
   }
 }
@@ -59,18 +80,23 @@ function createSimulation<
 >(
   args: SimulationInitArgs<NodeData, LinkData> & {
     workerFactory?: (() => Worker) | null;
-    onTick: () => void;
+    onTick: (tickMs: number) => void;
     onEnd: () => void;
+    onError: (error: unknown) => void;
   },
 ): GraphSimulation<NodeData, LinkData> {
   if (args.workerFactory) {
+    let worker: Worker | undefined;
     try {
-      const workerSimulation = new WorkerSimulation<NodeData, LinkData>(args.workerFactory());
+      worker = args.workerFactory();
+      const workerSimulation = new WorkerSimulation<NodeData, LinkData>(worker);
       workerSimulation.on("tick", args.onTick);
       workerSimulation.on("end", args.onEnd);
+      workerSimulation.on("error", args.onError);
       workerSimulation.init(args);
       return workerSimulation;
     } catch (error) {
+      worker?.terminate();
       console.warn("[graph] failed to start worker simulation, fallback to main thread", error);
     }
   }

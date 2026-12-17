@@ -2,7 +2,7 @@ import type { GraphCanvasInterface, NodeInterface } from "@/module/GraphCanvas";
 import { prepareData } from "../lib";
 import type { LinkData, NodeData } from "../types";
 import * as d3MockIncorrect from "./d3-mock.json";
-import * as realMockIncorrect from "./real.json";
+import * as infraMockIncorrect from "./infra.json";
 import * as stressMockIncorrect from "./stress-mock.json";
 
 export const d3Mock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
@@ -42,17 +42,18 @@ export const stressMock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" 
     y: node.y,
   })),
 };
-export const realMock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
-  nodes: Object.entries(realMockIncorrect.entities).map(([id, info]) => ({
-    id,
-    group: info.entity_type,
-    name: info.entity,
+
+export const infraMock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
+  nodes: infraMockIncorrect.nodes.map<NodeInterface<NodeData>>((node, index) => ({
+    id: node.id,
+    group: node.group,
+    name: `${index} node`,
   })),
-  links: realMockIncorrect.relations.map((link) => ({ source: link.from_id, target: link.to_id })),
+  links: infraMockIncorrect.edges.map((edge) => ({ source: edge.source, target: edge.target })),
 };
+
 prepareData(d3Mock);
 prepareData(stressMock);
-prepareData(realMock);
+prepareData(infraMock);
 
 export * from "./custom-mock";
-export * from "./dynamic-mock";

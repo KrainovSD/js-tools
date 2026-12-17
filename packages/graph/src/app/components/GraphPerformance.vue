@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, shallowRef, toRaw, useTemplateRef, watch } from "vue";
+  import { computed, ref, shallowRef, toRaw, useTemplateRef, watch } from "vue";
   import { GraphCanvas } from "@/module/GraphCanvas";
   import { PERFORMANCE_SETTINGS } from "../constants";
   import { prepareData } from "../lib";
@@ -17,6 +17,9 @@
   const checkedGraph = computed(() =>
     prepareData({ nodes: props.graph.nodes, links: props.graph.links }),
   );
+  const avgFps = ref(0);
+  const avgDraw = ref(0);
+  const avgSim = ref(0);
 
   function onClick(
     _event: MouseEvent | TouchEvent,
@@ -78,6 +81,15 @@
         },
         listeners: {
           onClick,
+          onAvgFpsChange(fps) {
+            avgFps.value = fps;
+          },
+          onAvgDrawChange(drawMs) {
+            avgDraw.value = drawMs;
+          },
+          onAvgSimulationChange(tickMs) {
+            avgSim.value = tickMs;
+          },
         },
       });
       controller.create();
@@ -90,7 +102,7 @@
     { immediate: true },
   );
 
-  defineExpose({ graphController });
+  defineExpose({ graphController, avgFps, avgDraw, avgSim });
 </script>
 
 <template>

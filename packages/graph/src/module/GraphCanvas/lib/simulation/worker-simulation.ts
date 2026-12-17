@@ -3,6 +3,9 @@ import { buildLinkPairs } from "./simulations.lib";
 import type {
   ForceConfig,
   GraphSimulation,
+  SimulationCallbacks,
+  SimulationEventCallback,
+  SimulationEventType,
   SimulationInitArgs,
   SimulationMessage,
   WorkerSimulationMessage,
@@ -31,11 +34,15 @@ export class WorkerSimulation<
 
   private alphaTargetValue = 0;
 
-  private tickCallbacks: (() => void)[] = [];
-
-  private endCallbacks: (() => void)[] = [];
+  private readonly callbacks: SimulationCallbacks = {
+    tick: [],
+    end: [],
+    error: [],
+  };
 
   private precomputeResolve: ((alpha: number) => void) | undefined;
+
+  private generation = 0;
 
   private inited = false;
 
@@ -46,6 +53,28 @@ export class WorkerSimulation<
     this.worker.onmessage = (event: MessageEvent<WorkerSimulationMessage>) => {
       this.onWorkerMessage(event.data);
     };
+    this.worker.onerror = (event: ErrorEvent) => {
+      console.warn(`[graph] simulation worker failed: ${event.message}`);
+      this.handleWorkerFailure(event.message);
+    };
+  }
+
+  private handleWorkerFailure(error: unknown) {
+    if (this.terminated) {
+      return;
+    }
+    this.terminated = true;
+    try {
+      this.worker.terminate();
+    } catch (error) {
+      console.warn("[graph] failed to terminate simulation worker", error);
+    }
+    const resolve = this.precomputeResolve;
+    this.precomputeResolve = undefined;
+    resolve?.(this.alphaValue);
+    for (const callback of this.callbacks.error) {
+      callback(error);
+    }
   }
 
   private applyPositions(xy: Float64Array) {
@@ -65,23 +94,37 @@ export class WorkerSimulation<
       case "ready": {
         break;
       }
-      case "tick":
+      case "tick": {
+        if (message.generation !== this.generation) {
+          this.returnBuffer(message.xy);
+          break;
+        }
         this.applyPositions(message.xy);
         this.alphaValue = message.alpha;
         this.returnBuffer(message.xy);
-        if (this.tickCallbacks) {
-          for (const callback of this.tickCallbacks) callback();
+        if (this.callbacks.tick) {
+          for (const callback of this.callbacks.tick) callback(message.tickMs ?? 0);
         }
         break;
-      case "end":
+      }
+      case "end": {
+        if (message.generation !== this.generation) {
+          this.returnBuffer(message.xy);
+          break;
+        }
         this.applyPositions(message.xy);
         this.alphaValue = message.alpha;
         this.returnBuffer(message.xy);
-        if (this.endCallbacks) {
-          for (const callback of this.endCallbacks) callback();
+        if (this.callbacks.end) {
+          for (const callback of this.callbacks.end) callback();
         }
         break;
+      }
       case "precomputed": {
+        if (message.generation !== this.generation) {
+          this.returnBuffer(message.xy);
+          break;
+        }
         this.applyPositions(message.xy);
         this.alphaValue = message.alpha;
         this.returnBuffer(message.xy);
@@ -92,6 +135,7 @@ export class WorkerSimulation<
       }
       case "error": {
         console.warn(`[graph] simulation worker error: ${message.message}`);
+        this.handleWorkerFailure(message.message);
         break;
       }
       default: {
@@ -129,11 +173,13 @@ export class WorkerSimulation<
     }
     this.alphaValue = args.alpha ?? 0;
     this.inited = true;
-    const xy = this.buildNodeXY(args.nodes);
+    this.generation += 1;
+    const xy = this.buildNodeXYFxFy(args.nodes);
     const linkPairs = buildLinkPairs(args.nodes, args.links, args.idGetter);
     this.post(
       {
         type: "init",
+        generation: this.generation,
         xy,
         links: linkPairs,
         config: args.config,
@@ -141,16 +187,21 @@ export class WorkerSimulation<
         alphaMin: this.alphaMinValue,
         alphaDecay: this.alphaDecayValue,
         alphaTarget: this.alphaTargetValue,
+        maxFps: args.maxFps,
       },
       [xy.buffer, linkPairs.buffer],
     );
   }
 
-  private buildNodeXY(nodes: NodeInterface<NodeData>[]): Float64Array {
-    const xy = new Float64Array(nodes.length * 2);
+  private buildNodeXYFxFy(nodes: NodeInterface<NodeData>[]): Float64Array {
+    const xy = new Float64Array(nodes.length * 4);
     for (let i = 0; i < nodes.length; i++) {
-      xy[i * 2] = nodes[i].x ?? 0;
-      xy[i * 2 + 1] = nodes[i].y ?? 0;
+      const node = nodes[i];
+      if (!node) continue;
+      xy[i * 4] = node.x ?? 0;
+      xy[i * 4 + 1] = node.y ?? 0;
+      xy[i * 4 + 2] = node.fx ?? Number.NaN;
+      xy[i * 4 + 3] = node.fy ?? Number.NaN;
     }
     return xy;
   }
@@ -183,6 +234,7 @@ export class WorkerSimulation<
 
   precompute(maxTicks: number, maxTimeMs: number): Promise<number> {
     return new Promise<number>((resolve) => {
+      this.precomputeResolve?.(this.alphaValue);
       this.precomputeResolve = resolve;
       this.post({ type: "precompute", maxTicks, maxTimeMs });
     });
@@ -193,7 +245,9 @@ export class WorkerSimulation<
       return;
     }
     this.terminated = true;
+    const resolve = this.precomputeResolve;
     this.precomputeResolve = undefined;
+    resolve?.(this.alphaValue);
     try {
       this.worker.terminate();
     } catch (error) {
@@ -263,14 +317,8 @@ export class WorkerSimulation<
     return this;
   }
 
-  tick(): this {
-    this.post({ type: "tick" });
-    return this;
-  }
-
-  on(type: string, callback: () => void): this {
-    if (type === "tick") this.tickCallbacks.push(callback);
-    if (type === "end") this.endCallbacks.push(callback);
+  on<T extends SimulationEventType>(type: T, callback: SimulationEventCallback<T>): this {
+    this.callbacks[type].push(callback);
     return this;
   }
 }

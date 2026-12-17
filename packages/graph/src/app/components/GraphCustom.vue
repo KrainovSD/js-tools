@@ -1,5 +1,14 @@
 <script setup lang="ts">
-  import { computed, onMounted, onUnmounted, shallowRef, toRaw, useTemplateRef, watch } from "vue";
+  import {
+    computed,
+    onMounted,
+    onUnmounted,
+    ref,
+    shallowRef,
+    toRaw,
+    useTemplateRef,
+    watch,
+  } from "vue";
   import {
     type ForceSettingsInterface,
     GRAPH_CACHE_TYPE,
@@ -116,6 +125,10 @@
     }
   }
 
+  const avgFps = ref(0);
+  const avgDraw = ref(0);
+  const avgSim = ref(0);
+
   const controller = new AbortController();
   onMounted(() => {
     window.addEventListener(
@@ -225,6 +238,15 @@
         listeners: {
           onClick,
           onDoubleClick,
+          onAvgFpsChange(fps) {
+            avgFps.value = fps;
+          },
+          onAvgDrawChange(drawMs) {
+            avgDraw.value = drawMs;
+          },
+          onAvgSimulationChange(tickMs) {
+            avgSim.value = tickMs;
+          },
           onSelectionIn() {},
           onSelectionOut() {},
           onSelectionEnd(nodes) {
@@ -248,7 +270,7 @@
     { immediate: true },
   );
 
-  defineExpose({ graphController });
+  defineExpose({ graphController, avgFps, avgDraw, avgSim });
 </script>
 
 <template>

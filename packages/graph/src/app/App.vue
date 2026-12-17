@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { THEME_CONFIG, VRadio, VThemeProvider } from "@krainovsd/vue-ui";
+  import { THEME_CONFIG, VRadio, VThemeProvider, useWatchDebug } from "@krainovsd/vue-ui";
   import "@krainovsd/vue-ui/styles";
   import { computed, ref, useTemplateRef, watch } from "vue";
   import type {
@@ -18,7 +18,7 @@
   import ToolPanel from "./components/ToolPanel.vue";
   import { DEFAULT_SETTINGS } from "./constants";
   import "./global.scss";
-  import { createNewDynamicMock, customMock, d3Mock, realMock, stressMock } from "./mock";
+  import { customMock, d3Mock, infraMock, stressMock } from "./mock";
   import type { GraphMode, LinkData, Node, NodeData } from "./types";
 
   const dataArray: {
@@ -28,13 +28,19 @@
   }[] = [
     { data: d3Mock, id: 1, label: "D3 example" },
     { data: stressMock, id: 2, label: "Стресс" },
-    { data: realMock, id: 3, label: "Реальный" },
+    { data: infraMock, id: 3, label: "Инфра" },
     { data: customMock, id: 4, label: "Кастомный" },
-    { data: createNewDynamicMock({ links: [], nodes: [] }), id: 6, label: "Динамически" },
   ];
   const dataRef = ref(1);
-  const graph = computed(() => dataArray.find((d) => d.id === dataRef.value)?.data);
+  const graphData = computed(() => dataArray.find((d) => d.id === dataRef.value)?.data);
   const selectedNode = ref<Node | null>(null);
+
+  useWatchDebug(
+    () => ({ nodes: graphData.value?.nodes?.length, links: graphData.value?.links?.length }),
+    {
+      caption: "data",
+    },
+  );
 
   const modeArray: { id: GraphMode; label: string }[] = [
     { id: "custom", label: "Custom" },
@@ -67,6 +73,9 @@
   const graphController = computed<GraphCanvas<NodeData, LinkData> | undefined>(
     () => graphRef.value?.graphController as GraphCanvas<NodeData, LinkData> | undefined,
   );
+  const avgFps = computed(() => graphRef.value?.avgFps ?? 0);
+  const avgDraw = computed(() => graphRef.value?.avgDraw ?? 0);
+  const avgSim = computed(() => graphRef.value?.avgSim ?? 0);
 
   watch(modeRef, () => {
     selectedNode.value = null;
@@ -106,11 +115,15 @@
           {{ data.label }}
         </VRadio>
       </div>
+      <div :class="$style.stats">
+        fps: {{ avgFps.toFixed(2) }} | draw: {{ avgDraw.toFixed(2) }} ms | sim:
+        {{ avgSim.toFixed(2) }} ms
+      </div>
       <Graph
-        v-if="graph"
+        v-if="graphData"
         ref="graph"
         v-model:selected-node="selectedNode"
-        :graph="graph"
+        :graph="graphData"
         :mode="modeRef"
         :force-settings="forceSettings"
         :highlight-settings="highlightSettings"
@@ -161,5 +174,17 @@
     height: 1px;
     background-color: var(--ksd-border-color);
     margin: var(--ksd-padding-xxs) 0;
+  }
+
+  .stats {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--ksd-padding-xxs) var(--ksd-padding);
+    background-color: #1f1f1f;
+    border: 1px solid var(--ksd-border-color);
+    border-radius: var(--ksd-border-radius);
+    z-index: 1;
   }
 </style>

@@ -12,7 +12,6 @@ export type GraphSettingsInterface<NodeData extends Record<string, unknown>> = {
   translateExtentCoefficient?: number | [number, number] | null;
   // fraction of graph that must remain visible at max pan
   translateExtentOverlap?: number;
-
   zoomInitial?: {
     k?: number;
     x?: number;
@@ -23,7 +22,5 @@ export type GraphSettingsInterface<NodeData extends Record<string, unknown>> = {
     pxEvent: number,
     pyEvent: number,
   ) => number | undefined;
-  showDrawTime?: boolean;
-  showDrawTimeEveryTick?: boolean;
   maxFps?: number;
 };

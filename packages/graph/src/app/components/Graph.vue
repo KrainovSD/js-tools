@@ -35,8 +35,16 @@
   const graphControllerRef = computed(
     () => customGraph.value ?? performanceGraph.value ?? staticGraph.value,
   );
+  const avgFps = computed(
+    () => customRef.value?.avgFps ?? performanceRef.value?.avgFps ?? staticRef.value?.avgFps ?? 0,
+  );
+  const avgDraw = computed(
+    () =>
+      customRef.value?.avgDraw ?? performanceRef.value?.avgDraw ?? staticRef.value?.avgDraw ?? 0,
+  );
+  const avgSim = computed(() => customRef.value?.avgSim ?? performanceRef.value?.avgSim ?? 0);
 
-  defineExpose({ graphController: graphControllerRef });
+  defineExpose({ graphController: graphControllerRef, avgFps, avgDraw, avgSim });
 </script>
 
 <template>

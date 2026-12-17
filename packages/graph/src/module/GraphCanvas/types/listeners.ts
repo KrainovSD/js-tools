@@ -81,4 +81,7 @@ export type ListenersInterface<
     nodes: NodeInterface<NodeData>[],
     links: LinkInterface<NodeData, LinkData>[],
   ) => void;
+  onAvgFpsChange?: (fps: number) => void;
+  onAvgDrawChange?: (drawMs: number) => void;
+  onAvgSimulationChange?: (tickMs: number) => void;
 };

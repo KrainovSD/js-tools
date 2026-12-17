@@ -16,3 +16,4 @@ export * from "./link-highlight";
 export * from "./extract-link-point-ids";
 export * from "./is-empty-object";
 export * from "./precompute-graph";
+export * from "./rolling-stats";

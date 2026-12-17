@@ -1,5 +1,5 @@
-import { setDrawTime } from "@/lib";
 import type { GraphCanvas } from "../GraphCanvas";
+import { RollingStats } from "../lib";
 import type {
   Area,
   DeferredDraw,
@@ -57,6 +57,9 @@ export function initDraw<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(this: GraphCanvas<NodeData, LinkData>) {
+  const drawStats = new RollingStats(60);
+  let emittedFps = -1;
+  let emittedDraw = -1;
   const nodeBatch: Record<string, NodeDrawStyleGroup> = {};
   const nodeImageBatch: Record<string, NodeDrawStyleGroup> = {};
   const textBatch: Record<string, Record<string, NodeTextDrawStyleGroup>> = {};
@@ -92,6 +95,26 @@ export function initDraw<
   const drawParticles = getParticles<NodeData, LinkData>(particleBatch, particleItemPool);
 
   function draw(this: GraphCanvas<NodeData, LinkData>) {
+    const startTime = performance.now();
+    render.call(this);
+    drawStats.push(performance.now() - startTime, startTime);
+    if (drawStats.count >= 2) {
+      const spanSeconds = (startTime - drawStats.oldestTime) / 1000;
+      const fps = spanSeconds > 0 ? (drawStats.count - 1) / spanSeconds : 0;
+      const roundedFps = Math.round(fps * 10) / 10;
+      const roundedDraw = Math.round(drawStats.avg * 100) / 100;
+      if (roundedFps !== emittedFps) {
+        emittedFps = roundedFps;
+        this.listeners.onAvgFpsChange?.(roundedFps);
+      }
+      if (roundedDraw !== emittedDraw) {
+        emittedDraw = roundedDraw;
+        this.listeners.onAvgDrawChange?.(roundedDraw);
+      }
+    }
+  }
+
+  function render(this: GraphCanvas<NodeData, LinkData>) {
     if (!this.context) return;
     if (this.listeners.onDraw) {
       this.listeners.onDraw.call(this);
@@ -161,10 +184,6 @@ export function initDraw<
       this.context.strokeRect(screenX, screenY, screenW, screenH);
     }
     this.listeners.onDrawFinished?.call?.(this);
-  }
-
-  if (this.graphSettings.showDrawTime) {
-    return setDrawTime(draw.bind(this), this.graphSettings.showDrawTimeEveryTick);
   }
 
   return draw.bind(this);

@@ -1,5 +1,14 @@
 <script setup lang="ts">
-  import { computed, onMounted, onUnmounted, shallowRef, toRaw, useTemplateRef, watch } from "vue";
+  import {
+    computed,
+    onMounted,
+    onUnmounted,
+    ref,
+    shallowRef,
+    toRaw,
+    useTemplateRef,
+    watch,
+  } from "vue";
   import { GRAPH_CACHE_TYPE, StaticGraphCanvas } from "@/module/GraphCanvas";
   import { PERFORMANCE_SETTINGS } from "../constants";
   import { getLinkOptions, getNodeOptions, prepareData } from "../lib";
@@ -17,6 +26,8 @@
   const checkedGraph = computed(() =>
     prepareData({ nodes: props.graph.nodes, links: props.graph.links }),
   );
+  const avgFps = ref(0);
+  const avgDraw = ref(0);
 
   function onClick(_: MouseEvent | TouchEvent, node: Node | undefined, link: Link | undefined) {
     if (!graphController.value) return;
@@ -110,6 +121,12 @@
         listeners: {
           onClick,
           onDoubleClick,
+          onAvgFpsChange(fps) {
+            avgFps.value = fps;
+          },
+          onAvgDrawChange(drawMs) {
+            avgDraw.value = drawMs;
+          },
           onSelectionIn() {},
           onSelectionOut() {},
         },
@@ -124,7 +141,7 @@
     { immediate: true },
   );
 
-  defineExpose({ graphController });
+  defineExpose({ graphController, avgFps, avgDraw });
 </script>
 
 <template>

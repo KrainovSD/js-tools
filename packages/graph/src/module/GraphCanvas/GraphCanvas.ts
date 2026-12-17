@@ -88,6 +88,8 @@ export class GraphCanvas<
 
   protected simulation: GraphCanvasSimulation<NodeData, LinkData> | undefined;
 
+  protected _simulationWorkerFailed = false;
+
   protected areaTransform: ZoomTransform = zoomIdentity;
 
   protected _translateExtent: [[number, number], [number, number]] | undefined;
@@ -466,7 +468,9 @@ export class GraphCanvas<
   };
 
   tick = () => {
-    if (!this.simulationWorking) this.draw();
+    if (!this.simulationWorking) {
+      this.draw();
+    }
   };
 
   restart = (alpha?: number, options?: Partial<PrecomputeForceSettingsInterface>) => {
@@ -616,15 +620,15 @@ export class GraphCanvas<
     let lastDraw = 0;
     return () => {
       if (this._debouncedDrawId != undefined) {
-        clearTimeout(this._debouncedDrawId);
-        this._debouncedDrawId = undefined;
+        return;
       }
       const elapsed = performance.now() - lastDraw;
       if (elapsed < frameInterval) {
         this._debouncedDrawId = setTimeout(() => {
           this._debouncedDrawId = undefined;
-          this.tick();
-        }, frameInterval * 2);
+          lastDraw = performance.now();
+          draw();
+        }, frameInterval - elapsed);
         return;
       }
       lastDraw = performance.now();
@@ -758,6 +762,7 @@ export class GraphCanvas<
           this.links,
           this.nodeOptionsCache,
         ),
+        maxFps: this.graphSettings.maxFps,
       });
       this.restart(alpha, { precompute });
       initZoom.call<

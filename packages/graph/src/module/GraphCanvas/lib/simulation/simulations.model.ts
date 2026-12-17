@@ -9,7 +9,18 @@ export type SimulationInitArgs<
   idGetter: NodeIterationPropsNoThisInterface<NodeData, string | number>;
   config: ForceConfig;
   alpha?: number;
+  maxFps: number;
 };
+
+export type SimulationEventType = "tick" | "end" | "error";
+
+export type SimulationEventCallback<T extends SimulationEventType> = T extends "tick"
+  ? (tickMs: number) => void
+  : T extends "end"
+    ? () => void
+    : (error: unknown) => void;
+
+export type SimulationCallbacks = { [T in SimulationEventType]: SimulationEventCallback<T>[] };
 
 export interface GraphSimulation<
   NodeData extends Record<string, unknown>,
@@ -28,8 +39,7 @@ export interface GraphSimulation<
   alphaTarget(value: number): this;
   restart(): this;
   stop(): this;
-  tick(): this;
-  on(type: "tick" | "end", callback: () => void): this;
+  on<T extends SimulationEventType>(type: T, callback: SimulationEventCallback<T>): this;
   precompute(maxTicks: number, maxTimeMs: number): Promise<number>;
   pin(node: NodeInterface<NodeData>, x: number, y: number): void;
   unpin(node: NodeInterface<NodeData>): void;
@@ -66,6 +76,7 @@ export type ForceConfig = {
 
 export type SimulationInitMessage = {
   type: "init";
+  generation: number;
   xy: Float64Array;
   links: Uint32Array;
   config: ForceConfig;
@@ -73,6 +84,7 @@ export type SimulationInitMessage = {
   alphaMin: number;
   alphaDecay: number;
   alphaTarget: number;
+  maxFps: number;
 };
 
 export type SimulationConfigMessage = {
@@ -102,10 +114,6 @@ export type SimulationAlphaMinMessage = {
 
 export type SimulationRestartMessage = {
   type: "restart";
-};
-
-export type SimulationTickMessage = {
-  type: "tick";
 };
 
 export type SimulationStopMessage = {
@@ -143,7 +151,6 @@ export type SimulationMessage =
   | SimulationAlphaDecayMessage
   | SimulationAlphaTargetMessage
   | SimulationRestartMessage
-  | SimulationTickMessage
   | SimulationStopMessage
   | SimulationPrecomputeMessage
   | SimulationPinMessage
@@ -156,8 +163,10 @@ export type WorkerSimulationReadyMessage = {
 
 export type WorkerSimulationPositionsMessage = {
   type: "tick" | "end" | "precomputed";
+  generation: number;
   xy: Float64Array;
   alpha: number;
+  tickMs?: number;
 };
 
 export type WorkerSimulationErrorMessage = {

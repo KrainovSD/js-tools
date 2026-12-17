@@ -1,8 +1,16 @@
 import type { ForceLink, Simulation } from "d3-force";
 import { forceLink, forceSimulation } from "d3-force";
 import type { LinkInterface, NodeInterface } from "../../types";
+import { SimulationScheduler } from "./simulation-scheduler";
 import { applyForceConfig } from "./simulations.lib";
-import type { ForceConfig, GraphSimulation, SimulationInitArgs } from "./simulations.model";
+import type {
+  ForceConfig,
+  GraphSimulation,
+  SimulationCallbacks,
+  SimulationEventCallback,
+  SimulationEventType,
+  SimulationInitArgs,
+} from "./simulations.model";
 
 export class MainSimulation<
   NodeData extends Record<string, unknown>,
@@ -18,6 +26,14 @@ export class MainSimulation<
 
   private readonly linkForce: ForceLink<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>;
 
+  private readonly callbacks: SimulationCallbacks = {
+    tick: [],
+    end: [],
+    error: [],
+  };
+
+  private readonly scheduler = new SimulationScheduler(60, () => this.runTick());
+
   constructor() {
     this.linkForce = forceLink<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>([]);
     this.simulation = forceSimulation<NodeInterface<NodeData>, LinkInterface<NodeData, LinkData>>()
@@ -26,6 +42,8 @@ export class MainSimulation<
   }
 
   init(args: SimulationInitArgs<NodeData, LinkData>) {
+    this.scheduler.stopTicker();
+    this.scheduler.maxFps = args.maxFps;
     this.simulation.nodes(args.nodes);
     this.linkForce.links(args.links).id(args.idGetter);
     if (args.alpha != undefined) {
@@ -78,23 +96,34 @@ export class MainSimulation<
     return this;
   }
 
+  private runTick() {
+    const tickStart = performance.now();
+    this.simulation.tick();
+    const tickMs = performance.now() - tickStart;
+    for (const callback of this.callbacks.tick) {
+      callback(tickMs);
+    }
+    if (this.simulation.alpha() < this.simulation.alphaMin()) {
+      for (const callback of this.callbacks.end) {
+        callback();
+      }
+      return;
+    }
+    this.scheduler.scheduleTick();
+  }
+
   restart(): this {
-    this.simulation.restart();
+    this.scheduler.startTicker();
     return this;
   }
 
   stop(): this {
-    this.simulation.stop();
+    this.scheduler.stopTicker();
     return this;
   }
 
-  tick(): this {
-    this.simulation.tick();
-    return this;
-  }
-
-  on(type: "tick" | "end", callback: () => void): this {
-    this.simulation.on(type, callback);
+  on<T extends SimulationEventType>(type: T, callback: SimulationEventCallback<T>): this {
+    this.callbacks[type].push(callback);
     return this;
   }
 
@@ -120,6 +149,7 @@ export class MainSimulation<
   }
 
   destroy() {
+    this.scheduler.stopTicker();
     this.simulation.stop();
   }
 }
