@@ -3,16 +3,21 @@ import { RollingStats } from "../lib";
 import type {
   Area,
   DeferredDraw,
+  DrawStylePools,
   LinkArrowDrawBatch,
+  LinkArrowDrawStyleGroup,
   LinkArrowDrawStyleGroups,
   LinkDrawBatch,
+  LinkDrawStyleGroup,
   LinkDrawStyleGroups,
   LinkParticleDrawBatch,
   LinkParticleDrawStyleGroup,
   NodeDrawBatch,
+  NodeDrawStyleGroup,
   NodeDrawStyleGroups,
   NodeTextDrawBatch,
   NodeTextDrawStyleGroups,
+  NodeTextDrawStylePools,
 } from "../types";
 import { getDrawLink, getParticles } from "./draw-links";
 import { getDrawNode } from "./draw-nodes";
@@ -35,9 +40,11 @@ function clearFlatBatchPooled<T>(batch: Record<string, StyleGroup<T>>, pool: T[]
   }
 }
 
-function clearBatchPooled<T>(
-  batch: Record<string, Map<number, StyleGroup<T>>>,
+function clearBatchPooled<T, G extends StyleGroup<T>>(
+  batch: Record<string, Map<number, G>>,
   pool: T[],
+  groupPool: G[],
+  mapPool: Map<number, G>[],
   keepGroups: boolean,
 ) {
   // eslint-disable-next-line guard-for-in
@@ -49,16 +56,24 @@ function clearBatchPooled<T>(
         pool.push(items[i]);
       }
       items.length = 0;
+      if (!keepGroups) {
+        groupPool.push(group);
+      }
     }
     if (!keepGroups) {
+      groups.clear();
+      mapPool.push(groups);
       delete batch[key];
     }
   }
 }
 
-function clearNestedBatchPooled<T>(
-  batch: Record<string, Record<string, Map<number, StyleGroup<T>>>>,
+function clearNestedBatchPooled<T, G extends StyleGroup<T>>(
+  batch: Record<string, Record<string, Map<number, G>>>,
   pool: T[],
+  groupPool: G[],
+  mapPool: Map<number, G>[],
+  recordPool: Record<string, Map<number, G>>[],
   keepGroups: boolean,
 ) {
   // eslint-disable-next-line guard-for-in
@@ -73,12 +88,18 @@ function clearNestedBatchPooled<T>(
           pool.push(items[i]);
         }
         items.length = 0;
+        if (!keepGroups) {
+          groupPool.push(group);
+        }
       }
       if (!keepGroups) {
+        groups.clear();
+        mapPool.push(groups);
         delete inner[innerKey];
       }
     }
     if (!keepGroups) {
+      recordPool.push(inner);
       delete batch[outerKey];
     }
   }
@@ -106,6 +127,10 @@ export function initDraw<
   const nodeItemPool: NodeDrawBatch[] = [];
   const textItemPool: NodeTextDrawBatch[] = [];
   const particleItemPool: LinkParticleDrawBatch[] = [];
+  const nodeStylePools: DrawStylePools<NodeDrawStyleGroup> = { groups: [], maps: [] };
+  const textStylePools: NodeTextDrawStylePools = { groups: [], maps: [], records: [] };
+  const linkStylePools: DrawStylePools<LinkDrawStyleGroup> = { groups: [], maps: [] };
+  const arrowStylePools: DrawStylePools<LinkArrowDrawStyleGroup> = { groups: [], maps: [] };
   const drawNode = getDrawNode<NodeData, LinkData>(
     nodeBatch,
     nodeImageBatch,
@@ -115,6 +140,8 @@ export function initDraw<
     area,
     nodeItemPool,
     textItemPool,
+    nodeStylePools,
+    textStylePools,
   );
   const drawLink = getDrawLink<NodeData, LinkData>(
     linkBatch,
@@ -122,6 +149,8 @@ export function initDraw<
     highlightedLinkIndexes,
     linkItemPool,
     arrowItemPool,
+    linkStylePools,
+    arrowStylePools,
   );
   const drawParticles = getParticles<NodeData, LinkData>(particleBatch, particleItemPool);
   let prevHighlightActive = false;
@@ -175,13 +204,44 @@ export function initDraw<
     prevHighlightActive = highlightActive;
     if (!useBatchesCache) {
       const keepGroups = !highlightActive && !prevHighlightActiveFrame;
-      clearBatchPooled(nodeBatch, nodeItemPool, keepGroups);
-      clearBatchPooled(nodeImageBatch, nodeItemPool, keepGroups);
-      clearNestedBatchPooled(textBatch, textItemPool, keepGroups);
+      clearBatchPooled(
+        nodeBatch,
+        nodeItemPool,
+        nodeStylePools.groups,
+        nodeStylePools.maps,
+        keepGroups,
+      );
+      clearBatchPooled(
+        nodeImageBatch,
+        nodeItemPool,
+        nodeStylePools.groups,
+        nodeStylePools.maps,
+        keepGroups,
+      );
+      clearNestedBatchPooled(
+        textBatch,
+        textItemPool,
+        textStylePools.groups,
+        textStylePools.maps,
+        textStylePools.records,
+        keepGroups,
+      );
       deferredNodeDraw.length = 0;
       deferredTextDraw.length = 0;
-      clearBatchPooled(linkBatch, linkItemPool, keepGroups);
-      clearBatchPooled(arrowBatch, arrowItemPool, keepGroups);
+      clearBatchPooled(
+        linkBatch,
+        linkItemPool,
+        linkStylePools.groups,
+        linkStylePools.maps,
+        keepGroups,
+      );
+      clearBatchPooled(
+        arrowBatch,
+        arrowItemPool,
+        arrowStylePools.groups,
+        arrowStylePools.maps,
+        keepGroups,
+      );
       highlightedLinkIndexes.length = 0;
       this._batchesDirty = !steadyHover;
       this.nodes.forEach(drawNode, this);

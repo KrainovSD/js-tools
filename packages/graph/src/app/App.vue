@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { THEME_CONFIG, VRadio, VThemeProvider, useWatchDebug } from "@krainovsd/vue-ui";
-  import "@krainovsd/vue-ui/styles";
+  import "@krainovsd/vue-ui/styles.css";
   import { computed, ref, useTemplateRef, watch } from "vue";
   import type {
     ForceSettingsInterface,

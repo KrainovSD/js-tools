@@ -31,3 +31,8 @@ export type GraphCanvasSimulation<
 > = GraphSimulation<NodeData, LinkData>;
 
 export type GraphCanvasCacheKeys = ValueOf<typeof GRAPH_CACHE_TYPE>;
+
+export type DrawStylePools<G> = {
+  groups: G[];
+  maps: Map<number, G>[];
+};

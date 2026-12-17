@@ -70,4 +70,10 @@ export type NodeTextDrawStyleGroups = Record<
   Record<string, Map<number, NodeTextDrawStyleGroup>>
 >;
 
+export type NodeTextDrawStylePools = {
+  groups: NodeTextDrawStyleGroup[];
+  maps: Map<number, NodeTextDrawStyleGroup>[];
+  records: NodeTextDrawStyleGroups[string][];
+};
+
 export type DeferredDraw = () => void;

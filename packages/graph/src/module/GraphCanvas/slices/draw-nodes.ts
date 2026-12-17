@@ -5,11 +5,14 @@ import type { NodeFadeResult, NodeHighlightResult } from "../lib/utils/node-high
 import type {
   Area,
   DeferredDraw,
+  DrawStylePools,
   NodeDrawBatch,
+  NodeDrawStyleGroup,
   NodeDrawStyleGroups,
   NodeInterface,
   NodeTextDrawBatch,
   NodeTextDrawStyleGroups,
+  NodeTextDrawStylePools,
 } from "../types";
 
 export function getDrawNode<
@@ -24,6 +27,8 @@ export function getDrawNode<
   area: Area,
   nodeItemPool: NodeDrawBatch[],
   textItemPool: NodeTextDrawBatch[],
+  nodeStylePools: DrawStylePools<NodeDrawStyleGroup>,
+  textStylePools: NodeTextDrawStylePools,
 ) {
   const fadingResult: NodeFadeResult = { alpha: 0, color: "", textAlpha: 0, labelAlpha: 0 };
   const highlightResult: NodeHighlightResult = {
@@ -227,12 +232,22 @@ export function getDrawNode<
     const shapeBatch = node.image ? nodeImageBatch : nodeBatch;
     let alphaGroups = shapeBatch[nodeBase];
     if (!alphaGroups) {
-      alphaGroups = new Map();
+      alphaGroups = nodeStylePools.maps.pop() ?? new Map();
       shapeBatch[nodeBase] = alphaGroups;
     }
     let nodeGroup = alphaGroups.get(alpha);
     if (!nodeGroup) {
-      nodeGroup = { alpha, bcolor: borderColor, width: borderWidth, color, items: [] };
+      nodeGroup = nodeStylePools.groups.pop() ?? {
+        alpha,
+        bcolor: borderColor,
+        width,
+        color,
+        items: [],
+      };
+      nodeGroup.alpha = alpha;
+      nodeGroup.bcolor = borderColor;
+      nodeGroup.width = borderWidth;
+      nodeGroup.color = color;
       alphaGroups.set(alpha, nodeGroup);
     }
     let image: HTMLImageElement | undefined;
@@ -279,23 +294,26 @@ export function getDrawNode<
         ? (node._labelFontKey ??
           `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`)
         : `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`;
-      textBatch[font] ??= {};
+      textBatch[font] ??= textStylePools.records.pop() ?? {};
       const fontBatch = textBatch[font];
       const labelBase =
         node._labelTextKeyBase ?? `${nodeOptions.labelAlign}|${nodeOptions.labelColor}`;
       let labelGroups = fontBatch[labelBase];
       if (!labelGroups) {
-        labelGroups = new Map();
+        labelGroups = textStylePools.maps.pop() ?? new Map();
         fontBatch[labelBase] = labelGroups;
       }
       let textGroup = labelGroups.get(labelAlpha);
       if (!textGroup) {
-        textGroup = {
+        textGroup = textStylePools.groups.pop() ?? {
           alpha: labelAlpha,
-          align: nodeOptions.labelAlign,
-          color: nodeOptions.labelColor,
+          align: "",
+          color: "",
           items: [],
         };
+        textGroup.alpha = labelAlpha;
+        textGroup.align = nodeOptions.labelAlign;
+        textGroup.color = nodeOptions.labelColor;
         labelGroups.set(labelAlpha, textGroup);
       }
       for (let i = 0; i < labelLines.length; i++) {
@@ -350,22 +368,25 @@ export function getDrawNode<
         ? (node._textFontKey ??
           `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`)
         : `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`;
-      textBatch[font] ??= {};
+      textBatch[font] ??= textStylePools.records.pop() ?? {};
       const fontBatch = textBatch[font];
       const textBase = node._textTextKeyBase ?? `${nodeOptions.textAlign}|${nodeOptions.textColor}`;
       let textGroups = fontBatch[textBase];
       if (!textGroups) {
-        textGroups = new Map();
+        textGroups = textStylePools.maps.pop() ?? new Map();
         fontBatch[textBase] = textGroups;
       }
       let textGroup = textGroups.get(textAlpha);
       if (!textGroup) {
-        textGroup = {
+        textGroup = textStylePools.groups.pop() ?? {
           alpha: textAlpha,
-          align: nodeOptions.textAlign,
-          color: nodeOptions.textColor,
+          align: "",
+          color: "",
           items: [],
         };
+        textGroup.alpha = textAlpha;
+        textGroup.align = nodeOptions.textAlign;
+        textGroup.color = nodeOptions.textColor;
         textGroups.set(textAlpha, textGroup);
       }
       for (let i = 0; i < textLines.length; i++) {

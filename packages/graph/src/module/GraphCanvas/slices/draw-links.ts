@@ -7,9 +7,12 @@ import { approximateQuadraticBezierLength } from "../lib/utils/get-particle-posi
 import type { GetParticlePositionOptions } from "../lib/utils/get-particle-position";
 import type { LinkFadeResult, LinkHighlightResult } from "../lib/utils/link-highlight";
 import type {
+  DrawStylePools,
   LinkArrowDrawBatch,
+  LinkArrowDrawStyleGroup,
   LinkArrowDrawStyleGroups,
   LinkDrawBatch,
+  LinkDrawStyleGroup,
   LinkDrawStyleGroups,
   LinkInterface,
   LinkParticle,
@@ -26,6 +29,8 @@ export function getDrawLink<
   highlightedLinkIndexes: number[],
   linkItemPool: LinkDrawBatch[],
   arrowItemPool: LinkArrowDrawBatch[],
+  linkStylePools: DrawStylePools<LinkDrawStyleGroup>,
+  arrowStylePools: DrawStylePools<LinkArrowDrawStyleGroup>,
 ) {
   const curvePosition: CurveLinkPosition = {
     xStart: 0,
@@ -200,12 +205,15 @@ export function getDrawLink<
       : `${color}|${width}`;
     let alphaGroups = linkBatch[linkBase];
     if (!alphaGroups) {
-      alphaGroups = new Map();
+      alphaGroups = linkStylePools.maps.pop() ?? new Map();
       linkBatch[linkBase] = alphaGroups;
     }
     let linkGroup = alphaGroups.get(alpha);
     if (!linkGroup) {
-      linkGroup = { alpha, color, width, items: [] };
+      linkGroup = linkStylePools.groups.pop() ?? { alpha, color, width, items: [] };
+      linkGroup.alpha = alpha;
+      linkGroup.color = color;
+      linkGroup.width = width;
       alphaGroups.set(alpha, linkGroup);
     }
     let xStart = link.source.x;
@@ -347,18 +355,22 @@ export function getDrawLink<
         : `${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`;
       let arrowAlphaGroups = arrowBatch[arrowBase];
       if (!arrowAlphaGroups) {
-        arrowAlphaGroups = new Map();
+        arrowAlphaGroups = arrowStylePools.maps.pop() ?? new Map();
         arrowBatch[arrowBase] = arrowAlphaGroups;
       }
       let arrowGroup = arrowAlphaGroups.get(arrowAlpha);
       if (!arrowGroup) {
-        arrowGroup = {
+        arrowGroup = arrowStylePools.groups.pop() ?? {
           alpha: arrowAlpha,
           bcolor: arrowBorderColor,
           width: arrowBorderWidth,
           color: arrowColor,
           items: [],
         };
+        arrowGroup.alpha = arrowAlpha;
+        arrowGroup.bcolor = arrowBorderColor;
+        arrowGroup.width = arrowBorderWidth;
+        arrowGroup.color = arrowColor;
         arrowAlphaGroups.set(arrowAlpha, arrowGroup);
       }
       const arrowItem = arrowItemPool.pop() ?? { x: 0, y: 0, size: 0, angle: 0 };
