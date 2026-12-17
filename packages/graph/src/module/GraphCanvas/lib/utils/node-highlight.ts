@@ -1,4 +1,5 @@
-import { colorToRgb, extractRgb, fadeRgb, rgbAnimationByProgress } from "@/lib";
+import { RGB_ANIMATION_STEPS, quantizeProgress } from "@/lib";
+import type { RgbStringCache } from "@/lib";
 import type { NodeOptionsInterface } from "../../types";
 import { animationByProgress } from "./animation-by-progress";
 
@@ -42,6 +43,7 @@ export function nodeHighlight<
   highlightForTextWeightAdditional: number,
   highlightForLabelSizingAdditional: number,
   highlightForLabelWeightAdditional: number,
+  rgbCache: RgbStringCache,
   result?: NodeHighlightResult,
 ): NodeHighlightResult {
   const out = result ?? {
@@ -59,7 +61,6 @@ export function nodeHighlight<
     labelWeight: 0,
     sizeCoefficient: 1,
   };
-
   let color = nodeOptions.color;
   let borderColor = nodeOptions.borderColor;
   let borderWidth = nodeOptions.borderWidth;
@@ -73,22 +74,14 @@ export function nodeHighlight<
   let labelSize = nodeOptions.labelSize;
   let labelWeight = nodeOptions.labelWeight;
   let sizeCoefficient = 1;
-
+  const progress = quantizeProgress(highlightProgress, RGB_ANIMATION_STEPS);
   if (highlightForNodeColor) {
-    /** Color */
-    const colorRgb = extractRgb(colorToRgb(color));
-    const colorRgbHighlight = extractRgb(colorToRgb(highlightForNodeColor));
-    if (colorRgb && colorRgbHighlight) {
-      const colorFadeAnimation = rgbAnimationByProgress(
-        colorRgb,
-        colorRgbHighlight,
-        highlightProgress,
-      );
-      color = `rgb(${colorFadeAnimation.r}, ${colorFadeAnimation.g}, ${colorFadeAnimation.b})`;
+    const animated = rgbCache.animated(color, highlightForNodeColor, progress);
+    if (animated) {
+      color = animated;
     }
   }
   if (nodeOptions.shape === "circle") {
-    /** Radius */
     radiusInitial = animationByProgress(
       radiusInitial,
       highlightForNodeSizingAdditional,
@@ -96,55 +89,31 @@ export function nodeHighlight<
     );
   }
   if (nodeOptions.shape === "square" || nodeOptions.shape === "text") {
-    /** Size */
     sizeCoefficient = animationByProgress(
       sizeCoefficient,
       highlightForNodeSizingAdditionalCoefficient,
       highlightProgress,
     );
-
     widthInitial *= sizeCoefficient;
     heightInitial *= sizeCoefficient;
   }
-
   if (highlightForNodeBorderColor) {
-    /** Border Color */
-    const colorRgb = extractRgb(colorToRgb(borderColor));
-    const colorRgbHighlight = extractRgb(colorToRgb(highlightForNodeBorderColor));
-    if (colorRgb && colorRgbHighlight) {
-      const colorFadeAnimation = rgbAnimationByProgress(
-        colorRgb,
-        colorRgbHighlight,
-        highlightProgress,
-      );
-      borderColor = `rgb(${colorFadeAnimation.r}, ${colorFadeAnimation.g}, ${colorFadeAnimation.b})`;
+    const animated = rgbCache.animated(borderColor, highlightForNodeBorderColor, progress);
+    if (animated) {
+      borderColor = animated;
     }
   }
-  /** Border Width */
-  borderWidth = animationByProgress(
-    borderWidth,
-    highlightForNodeBorderSizingAdditional,
-    highlightProgress,
-  );
-
-  /** Text Size */
+  borderWidth = animationByProgress(borderWidth, highlightForNodeBorderSizingAdditional, progress);
   textSize = animationByProgress(textSize, highlightForTextSizingAdditional, highlightProgress);
-  /** Text Shift X */
   textShiftX = animationByProgress(textShiftX, highlightForTextShiftXAdditional, highlightProgress);
-  /** Text Shift Y */
   textShiftY = animationByProgress(textShiftY, highlightForTextShiftYAdditional, highlightProgress);
-  /** Text Weight */
   textWeight = animationByProgress(textWeight, highlightForTextWeightAdditional, highlightProgress);
-
-  /** Label Size */
   labelSize = animationByProgress(labelSize, highlightForLabelSizingAdditional, highlightProgress);
-  /** Label Weight */
   labelWeight = animationByProgress(
     labelWeight,
     highlightForLabelWeightAdditional,
     highlightProgress,
   );
-
   out.color = color;
   out.borderColor = borderColor;
   out.borderWidth = borderWidth;
@@ -171,6 +140,7 @@ export function nodeFade<
   highlightForTextFadingMin: number,
   highlightForLabelFadingMin: number,
   highlightForNodeColorFading: boolean,
+  rgbCache: RgbStringCache,
   result?: NodeFadeResult,
 ): NodeFadeResult {
   const out = result ?? { alpha: 0, color: "", textAlpha: 0, labelAlpha: 0 };
@@ -178,15 +148,11 @@ export function nodeFade<
   let color = nodeOptions.color;
   let textAlpha = nodeOptions.textAlpha;
   let labelAlpha = nodeOptions.labelAlpha;
-
-  /** Alpha */
   const alphaMin = highlightForNodeFadingMin < alpha ? highlightForNodeFadingMin : alpha;
   alpha = animationByProgress(alphaMin, alpha - alphaMin, 1 - highlightProgress);
-  /** Text Alpha */
   const textAlphaMin =
     highlightForTextFadingMin < textAlpha ? highlightForTextFadingMin : textAlpha;
   textAlpha = animationByProgress(textAlphaMin, textAlpha - textAlphaMin, 1 - highlightProgress);
-  /** Label Alpha */
   const labelAlphaMin =
     highlightForLabelFadingMin < labelAlpha ? highlightForLabelFadingMin : labelAlpha;
   labelAlpha = animationByProgress(
@@ -195,16 +161,16 @@ export function nodeFade<
     1 - highlightProgress,
   );
   if (highlightForNodeColorFading) {
-    /** Color Fading */
-    const colorRgb = extractRgb(colorToRgb(color));
-    if (colorRgb) {
-      const colorRgbFade = fadeRgb(colorRgb, highlightForNodeFadingMin);
-      const colorFadeAnimation = rgbAnimationByProgress(colorRgb, colorRgbFade, highlightProgress);
-      color = `rgb(${colorFadeAnimation.r}, ${colorFadeAnimation.g}, ${colorFadeAnimation.b})`;
+    const animated = rgbCache.faded(
+      color,
+      highlightForNodeFadingMin,
+      quantizeProgress(highlightProgress, RGB_ANIMATION_STEPS),
+    );
+    if (animated) {
+      color = animated;
       alpha = nodeOptions.alpha;
     }
   }
-
   out.alpha = alpha;
   out.color = color;
   out.textAlpha = textAlpha;

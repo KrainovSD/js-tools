@@ -1,4 +1,5 @@
-import { colorToRgb, extractRgb, rgbAnimationByProgress } from "@/lib";
+import { RGB_ANIMATION_STEPS, quantizeProgress } from "@/lib";
+import type { RgbStringCache } from "@/lib";
 import type { LinkOptionsInterface } from "../../types";
 import { animationByProgress } from "./animation-by-progress";
 
@@ -31,6 +32,7 @@ export function linkHighlight<
   highlightForArrowBorderColor: string | null,
   highlightForArrowSizeAdditional: number,
   highlightForArrowBorderSizingAdditional: number,
+  rgbCache: RgbStringCache,
   result?: LinkHighlightResult,
 ): LinkHighlightResult {
   const arrowVisible = arrow && !arrowByHighlight;
@@ -43,73 +45,43 @@ export function linkHighlight<
     arrowBorderWidth: 0,
     arrowBorderColor: "",
   };
-
   let arrowAlpha = arrowByHighlight ? 0 : linkOptions.arrowAlpha;
   let color = linkOptions.color;
   let arrowColor = linkOptions.arrowColor;
   let arrowBorderColor = linkOptions.arrowBorderColor;
   let arrowSize = linkOptions.arrowSize;
   let arrowBorderWidth = linkOptions.arrowBorderWidth;
-
   if (arrow && arrowByHighlight) {
-    /** Highlighted */
     arrowAlpha = 1;
   }
-
+  const progress = quantizeProgress(highlightProgress, RGB_ANIMATION_STEPS);
   if (highlightForLinkColor) {
-    /** Color */
-    const colorRgb = extractRgb(colorToRgb(color));
-    const colorRgbHighlight = extractRgb(colorToRgb(highlightForLinkColor));
-    if (colorRgb && colorRgbHighlight) {
-      const colorFadeAnimation = rgbAnimationByProgress(
-        colorRgb,
-        colorRgbHighlight,
-        highlightProgress,
-      );
-      color = `rgb(${colorFadeAnimation.r}, ${colorFadeAnimation.g}, ${colorFadeAnimation.b})`;
+    const animated = rgbCache.animated(color, highlightForLinkColor, progress);
+    if (animated) {
+      color = animated;
     }
   }
   if (highlightForArrowColor && arrowVisible) {
-    /** Arrow Color */
-    const colorRgb = extractRgb(colorToRgb(arrowColor));
-    const colorRgbHighlight = extractRgb(colorToRgb(highlightForArrowColor));
-    if (colorRgb && colorRgbHighlight) {
-      const colorFadeAnimation = rgbAnimationByProgress(
-        colorRgb,
-        colorRgbHighlight,
-        highlightProgress,
-      );
-      arrowColor = `rgb(${colorFadeAnimation.r}, ${colorFadeAnimation.g}, ${colorFadeAnimation.b})`;
+    const animated = rgbCache.animated(arrowColor, highlightForArrowColor, progress);
+    if (animated) {
+      arrowColor = animated;
     }
   }
   if (highlightForArrowBorderColor && arrowVisible) {
-    /** Arrow Border Color */
-    const colorRgb = extractRgb(colorToRgb(arrowBorderColor));
-    const colorRgbHighlight = extractRgb(colorToRgb(highlightForArrowBorderColor));
-    if (colorRgb && colorRgbHighlight) {
-      const colorFadeAnimation = rgbAnimationByProgress(
-        colorRgb,
-        colorRgbHighlight,
-        highlightProgress,
-      );
-      arrowBorderColor = `rgb(${colorFadeAnimation.r}, ${colorFadeAnimation.g}, ${colorFadeAnimation.b})`;
+    const animated = rgbCache.animated(arrowBorderColor, highlightForArrowBorderColor, progress);
+    if (animated) {
+      arrowBorderColor = animated;
     }
   }
-
-  const width = animationByProgress(
-    linkOptions.width,
-    highlightForLinkSizeAdditional,
-    highlightProgress,
-  );
+  const width = animationByProgress(linkOptions.width, highlightForLinkSizeAdditional, progress);
   if (arrowVisible) {
-    arrowSize = animationByProgress(arrowSize, highlightForArrowSizeAdditional, highlightProgress);
+    arrowSize = animationByProgress(arrowSize, highlightForArrowSizeAdditional, progress);
     arrowBorderWidth = animationByProgress(
       arrowBorderWidth,
       highlightForArrowBorderSizingAdditional,
-      highlightProgress,
+      progress,
     );
   }
-
   out.arrowAlpha = arrowAlpha;
   out.color = color;
   out.width = width;
@@ -135,7 +107,6 @@ export function linkFade<
   const out = result ?? { alpha: 0, arrowAlpha: 0 };
   const alpha = linkOptions.alpha;
   const arrowAlpha = arrowByHighlight ? 0 : linkOptions.arrowAlpha;
-
   const alphaMin = highlightForLinkFadingMin < alpha ? highlightForLinkFadingMin : alpha;
   out.alpha = animationByProgress(alphaMin, alpha - alphaMin, 1 - highlightProgress);
   if (arrow && !arrowByHighlight) {
@@ -149,6 +120,5 @@ export function linkFade<
   } else {
     out.arrowAlpha = arrowAlpha;
   }
-
   return out;
 }

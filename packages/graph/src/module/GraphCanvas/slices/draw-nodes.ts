@@ -1,4 +1,5 @@
 import { isNumber } from "@krainovsd/js-helpers";
+import type { RgbStringCache } from "@/lib";
 import type { GraphCanvas } from "../GraphCanvas";
 import { isNodeVisible, nodeFade, nodeHighlight } from "../lib";
 import type { NodeFadeResult, NodeHighlightResult } from "../lib/utils/node-highlight";
@@ -29,6 +30,7 @@ export function getDrawNode<
   textItemPool: NodeTextDrawBatch[],
   nodeStylePools: DrawStylePools<NodeDrawStyleGroup>,
   textStylePools: NodeTextDrawStylePools,
+  rgbCache: RgbStringCache,
 ) {
   const fadingResult: NodeFadeResult = { alpha: 0, color: "", textAlpha: 0, labelAlpha: 0 };
   const highlightResult: NodeHighlightResult = {
@@ -46,7 +48,7 @@ export function getDrawNode<
     labelWeight: 0,
     sizeCoefficient: 1,
   };
-
+  const nodeKeyCache = new Map<string, Map<number, Map<string, string>>>();
   return function drawNode(
     this: GraphCanvas<NodeData, LinkData>,
     node: NodeInterface<NodeData>,
@@ -102,6 +104,7 @@ export function getDrawNode<
           this.highlightSettings.highlightByNodeForTextFadingMin,
           this.highlightSettings.highlightByNodeForLabelFadingMin,
           this.highlightSettings.highlightByNodeForNodeColorFading,
+          rgbCache,
           fadingResult,
         );
         alpha = fading.alpha;
@@ -127,6 +130,7 @@ export function getDrawNode<
           this.highlightSettings.highlightByNodeForTextWeightAdditional,
           this.highlightSettings.highlightByNodeForLabelSizingAdditional,
           this.highlightSettings.highlightByNodeForLabelWeightAdditional,
+          rgbCache,
           highlightResult,
         );
         color = highlight.color;
@@ -157,6 +161,7 @@ export function getDrawNode<
           this.highlightSettings.highlightByLinkForTextFadingMin,
           this.highlightSettings.highlightByLinkForLabelFadingMin,
           this.highlightSettings.highlightByLinkForNodeColorFading,
+          rgbCache,
           fadingResult,
         );
         alpha = fading.alpha;
@@ -180,6 +185,7 @@ export function getDrawNode<
           this.highlightSettings.highlightByLinkForTextWeightAdditional,
           this.highlightSettings.highlightByLinkForLabelSizingAdditional,
           this.highlightSettings.highlightByLinkForLabelWeightAdditional,
+          rgbCache,
           highlightResult,
         );
         color = highlight.color;
@@ -226,9 +232,10 @@ export function getDrawNode<
     ) {
       nodeFontCached = false;
     }
-    const nodeBase = nodeStyleCached
-      ? (node._drawKeyBase ?? `${borderColor}|${borderWidth}|${color}`)
-      : `${borderColor}|${borderWidth}|${color}`;
+    const nodeBase =
+      nodeStyleCached && node._drawKeyBase
+        ? node._drawKeyBase
+        : getNodeStyleKey(nodeKeyCache, borderColor, borderWidth, color);
     const shapeBatch = node.image ? nodeImageBatch : nodeBatch;
     let alphaGroups = shapeBatch[nodeBase];
     if (!alphaGroups) {
@@ -414,4 +421,28 @@ export function getDrawNode<
       }
     }
   };
+}
+
+function getNodeStyleKey(
+  cache: Map<string, Map<number, Map<string, string>>>,
+  borderColor: string,
+  borderWidth: number,
+  color: string,
+): string {
+  let byWidth = cache.get(borderColor);
+  if (!byWidth) {
+    byWidth = new Map();
+    cache.set(borderColor, byWidth);
+  }
+  let byColor = byWidth.get(borderWidth);
+  if (!byColor) {
+    byColor = new Map();
+    byWidth.set(borderWidth, byColor);
+  }
+  let key = byColor.get(color);
+  if (!key) {
+    key = `${borderColor}|${borderWidth}|${color}`;
+    byColor.set(color, key);
+  }
+  return key;
 }

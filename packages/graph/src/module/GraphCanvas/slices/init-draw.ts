@@ -1,3 +1,4 @@
+import { createRgbStringCache } from "@/lib";
 import type { GraphCanvas } from "../GraphCanvas";
 import { RollingStats } from "../lib";
 import type {
@@ -131,6 +132,7 @@ export function initDraw<
   const textStylePools: NodeTextDrawStylePools = { groups: [], maps: [], records: [] };
   const linkStylePools: DrawStylePools<LinkDrawStyleGroup> = { groups: [], maps: [] };
   const arrowStylePools: DrawStylePools<LinkArrowDrawStyleGroup> = { groups: [], maps: [] };
+  const rgbStringCache = createRgbStringCache();
   const drawNode = getDrawNode<NodeData, LinkData>(
     nodeBatch,
     nodeImageBatch,
@@ -142,6 +144,7 @@ export function initDraw<
     textItemPool,
     nodeStylePools,
     textStylePools,
+    rgbStringCache,
   );
   const drawLink = getDrawLink<NodeData, LinkData>(
     linkBatch,
@@ -151,6 +154,7 @@ export function initDraw<
     arrowItemPool,
     linkStylePools,
     arrowStylePools,
+    rgbStringCache,
   );
   const drawParticles = getParticles<NodeData, LinkData>(particleBatch, particleItemPool);
   let prevHighlightActive = false;

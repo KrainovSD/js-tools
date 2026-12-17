@@ -1,3 +1,4 @@
+import type { RgbStringCache } from "@/lib";
 import type { GraphCanvas } from "../GraphCanvas";
 import { calculateLinkPositionByNode, getParticlePosition, linkFade, linkHighlight } from "../lib";
 import { calculateCurveLinkPositionByNode } from "../lib/utils/calculate-curve-link-position-by-node";
@@ -15,6 +16,7 @@ import type {
   LinkDrawStyleGroup,
   LinkDrawStyleGroups,
   LinkInterface,
+  LinkOptionsInterface,
   LinkParticle,
   LinkParticleDrawBatch,
   LinkParticleDrawStyleGroup,
@@ -31,6 +33,7 @@ export function getDrawLink<
   arrowItemPool: LinkArrowDrawBatch[],
   linkStylePools: DrawStylePools<LinkDrawStyleGroup>,
   arrowStylePools: DrawStylePools<LinkArrowDrawStyleGroup>,
+  rgbCache: RgbStringCache,
 ) {
   const curvePosition: CurveLinkPosition = {
     xStart: 0,
@@ -61,6 +64,15 @@ export function getDrawLink<
     arrowBorderWidth: 0,
     arrowBorderColor: "",
   };
+  const linkKeyCache = new Map<string, Map<number, string>>();
+  const arrowKeyCache = new Map<string, Map<number, Map<string, string>>>();
+  const extraLinkOptionsCache = new WeakMap<
+    LinkInterface<NodeData, LinkData>,
+    {
+      source: Required<LinkOptionsInterface<NodeData, LinkData>>;
+      extra: Required<LinkOptionsInterface<NodeData, LinkData>>;
+    }
+  >();
 
   return function drawLink(
     this: GraphCanvas<NodeData, LinkData>,
@@ -137,6 +149,7 @@ export function getDrawLink<
           this.highlightSettings.highlightByNodeForArrowBorderColor,
           this.highlightSettings.highlightByNodeForArrowSizeAdditional,
           this.highlightSettings.highlightByNodeForArrowBorderSizingAdditional,
+          rgbCache,
           highlightResult,
         );
         arrowAlpha = highlight.arrowAlpha;
@@ -177,6 +190,7 @@ export function getDrawLink<
           this.highlightSettings.highlightByLinkForArrowBorderColor,
           this.highlightSettings.highlightByLinkForArrowSizeAdditional,
           this.highlightSettings.highlightByLinkForArrowBorderSizingAdditional,
+          rgbCache,
           highlightResult,
         );
         arrowAlpha = highlight.arrowAlpha;
@@ -200,9 +214,10 @@ export function getDrawLink<
     ) {
       arrowStyleCached = false;
     }
-    const linkBase = linkStyleCached
-      ? (link._drawKeyBase ?? `${color}|${width}`)
-      : `${color}|${width}`;
+    const linkBase =
+      linkStyleCached && link._drawKeyBase
+        ? link._drawKeyBase
+        : getLinkStyleKey(linkKeyCache, color, width);
     let alphaGroups = linkBatch[linkBase];
     if (!alphaGroups) {
       alphaGroups = linkStylePools.maps.pop() ?? new Map();
@@ -350,9 +365,10 @@ export function getDrawLink<
           angle = Math.atan2(tangentY, tangentX);
         }
       }
-      const arrowBase = arrowStyleCached
-        ? (link._arrowDrawKeyBase ?? `${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`)
-        : `${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`;
+      const arrowBase =
+        arrowStyleCached && link._arrowDrawKeyBase
+          ? link._arrowDrawKeyBase
+          : getArrowStyleKey(arrowKeyCache, arrowBorderColor, arrowBorderWidth, arrowColor);
       let arrowAlphaGroups = arrowBatch[arrowBase];
       if (!arrowAlphaGroups) {
         arrowAlphaGroups = arrowStylePools.maps.pop() ?? new Map();
@@ -381,9 +397,57 @@ export function getDrawLink<
       arrowGroup.items.push(arrowItem);
     }
     if (linkOptions.drawExtraLink) {
-      linkOptions.drawExtraLink.call(this, link, { ...linkOptions, alpha });
+      let cachedExtra = extraLinkOptionsCache.get(link);
+      if (!cachedExtra || cachedExtra.source !== linkOptions) {
+        cachedExtra = { source: linkOptions, extra: { ...linkOptions, alpha } };
+        extraLinkOptionsCache.set(link, cachedExtra);
+      }
+      cachedExtra.extra.alpha = alpha;
+      linkOptions.drawExtraLink.call(this, link, cachedExtra.extra);
     }
   };
+}
+
+function getLinkStyleKey(
+  cache: Map<string, Map<number, string>>,
+  color: string,
+  width: number,
+): string {
+  let byWidth = cache.get(color);
+  if (!byWidth) {
+    byWidth = new Map();
+    cache.set(color, byWidth);
+  }
+  let key = byWidth.get(width);
+  if (!key) {
+    key = `${color}|${width}`;
+    byWidth.set(width, key);
+  }
+  return key;
+}
+
+function getArrowStyleKey(
+  cache: Map<string, Map<number, Map<string, string>>>,
+  outerColor: string,
+  width: number,
+  innerColor: string,
+): string {
+  let byWidth = cache.get(outerColor);
+  if (!byWidth) {
+    byWidth = new Map();
+    cache.set(outerColor, byWidth);
+  }
+  let byColor = byWidth.get(width);
+  if (!byColor) {
+    byColor = new Map();
+    byWidth.set(width, byColor);
+  }
+  let key = byColor.get(innerColor);
+  if (!key) {
+    key = `${outerColor}|${width}|${innerColor}`;
+    byColor.set(innerColor, key);
+  }
+  return key;
 }
 
 export function getParticles<
@@ -406,7 +470,7 @@ export function getParticles<
     speed: 0,
     now: 0,
   };
-
+  const particleKeyCache = new Map<string, Map<number, Map<string, string>>>();
   return function drawParticles(
     this: GraphCanvas<NodeData, LinkData>,
     link: LinkInterface<NodeData, LinkData>,
@@ -434,7 +498,12 @@ export function getParticles<
     }
     const particleBatchKey =
       link._particleDrawKey ??
-      `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
+      getArrowStyleKey(
+        particleKeyCache,
+        linkOptions.particleBorderColor,
+        linkOptions.particleBorderWidth,
+        linkOptions.particleColor,
+      );
     let particleGroup = particleBatch[particleBatchKey];
     if (!particleGroup) {
       particleGroup = {
