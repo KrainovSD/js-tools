@@ -4,11 +4,13 @@ import { calculateCurveLinkPositionByNode } from "../lib/utils/calculate-curve-l
 import type { CurveLinkPosition } from "../lib/utils/calculate-curve-link-position-by-node";
 import type { LinkPosition } from "../lib/utils/calculate-link-position-by-node";
 import { approximateQuadraticBezierLength } from "../lib/utils/get-particle-position";
+import type { GetParticlePositionOptions } from "../lib/utils/get-particle-position";
+import type { LinkFadeResult, LinkHighlightResult } from "../lib/utils/link-highlight";
 import type {
   LinkArrowDrawBatch,
-  LinkArrowDrawStyleGroup,
+  LinkArrowDrawStyleGroups,
   LinkDrawBatch,
-  LinkDrawStyleGroup,
+  LinkDrawStyleGroups,
   LinkInterface,
   LinkParticle,
   LinkParticleDrawBatch,
@@ -19,8 +21,8 @@ export function getDrawLink<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(
-  linkBatch: Record<string, LinkDrawStyleGroup>,
-  arrowBatch: Record<string, LinkArrowDrawStyleGroup>,
+  linkBatch: LinkDrawStyleGroups,
+  arrowBatch: LinkArrowDrawStyleGroups,
   highlightedLinkIndexes: number[],
   linkItemPool: LinkDrawBatch[],
   arrowItemPool: LinkArrowDrawBatch[],
@@ -43,6 +45,16 @@ export function getDrawLink<
     xEndArrow: 0,
     yEndArrow: 0,
     distance: 0,
+  };
+  const fadeResult: LinkFadeResult = { alpha: 0, arrowAlpha: 0 };
+  const highlightResult: LinkHighlightResult = {
+    arrowAlpha: 0,
+    color: "",
+    width: 0,
+    arrowColor: "",
+    arrowSize: 0,
+    arrowBorderWidth: 0,
+    arrowBorderColor: "",
   };
 
   return function drawLink(
@@ -87,6 +99,8 @@ export function getDrawLink<
     let arrowSize = linkOptions.arrowSize;
     let arrowBorderWidth = linkOptions.arrowBorderWidth;
     let arrowBorderColor = linkOptions.arrowBorderColor;
+    let linkStyleCached = true;
+    let arrowStyleCached = true;
 
     const currentNodeHighlighted =
       this.highlightedNode &&
@@ -95,39 +109,38 @@ export function getDrawLink<
     if (this.highlightedNeighbors && this.highlightedNode) {
       /** By Node Not Highlight */
       if (!currentNodeHighlighted) {
-        const fadeOptions = linkFade({
-          arrow: this.linkSettings.arrow,
-          arrowByHighlight: this.linkSettings.arrowByHighlight,
+        const fade = linkFade(
           linkOptions,
-          highlightProgress: this.highlightProgress,
-          highlightForArrowFadingMin: this.highlightSettings.highlightByNodeForArrowFadingMin,
-          highlightForLinkFadingMin: this.highlightSettings.highlightByNodeForLinkFadingMin,
-        });
-        alpha = fadeOptions.alpha;
-        arrowAlpha = fadeOptions.arrowAlpha;
+          this.highlightProgress,
+          this.linkSettings.arrow,
+          this.linkSettings.arrowByHighlight,
+          this.highlightSettings.highlightByNodeForLinkFadingMin,
+          this.highlightSettings.highlightByNodeForArrowFadingMin,
+          fadeResult,
+        );
+        alpha = fade.alpha;
+        arrowAlpha = fade.arrowAlpha;
       } else {
-        const highlightOptions = linkHighlight({
-          arrow: this.linkSettings.arrow,
-          arrowByHighlight: this.linkSettings.arrowByHighlight,
+        const highlight = linkHighlight(
           linkOptions,
-          highlightProgress: this.highlightProgress,
-          highlightForArrowBorderColor: this.highlightSettings.highlightByNodeForArrowBorderColor,
-          highlightForArrowBorderSizingAdditional:
-            this.highlightSettings.highlightByNodeForArrowBorderSizingAdditional,
-          highlightForArrowColor: this.highlightSettings.highlightByNodeForArrowColor,
-          highlightForArrowSizeAdditional:
-            this.highlightSettings.highlightByNodeForArrowSizeAdditional,
-          highlightForLinkColor: this.highlightSettings.highlightByNodeForLinkColor,
-          highlightForLinkSizeAdditional:
-            this.highlightSettings.highlightByNodeForLinkSizeAdditional,
-        });
-        arrowAlpha = highlightOptions.arrowAlpha;
-        color = highlightOptions.color;
-        width = highlightOptions.width;
-        arrowColor = highlightOptions.arrowColor;
-        arrowSize = highlightOptions.arrowSize;
-        arrowBorderWidth = highlightOptions.arrowBorderWidth;
-        arrowBorderColor = highlightOptions.arrowBorderColor;
+          this.highlightProgress,
+          this.linkSettings.arrow,
+          this.linkSettings.arrowByHighlight,
+          this.highlightSettings.highlightByNodeForLinkColor,
+          this.highlightSettings.highlightByNodeForLinkSizeAdditional,
+          this.highlightSettings.highlightByNodeForArrowColor,
+          this.highlightSettings.highlightByNodeForArrowBorderColor,
+          this.highlightSettings.highlightByNodeForArrowSizeAdditional,
+          this.highlightSettings.highlightByNodeForArrowBorderSizingAdditional,
+          highlightResult,
+        );
+        arrowAlpha = highlight.arrowAlpha;
+        color = highlight.color;
+        width = highlight.width;
+        arrowColor = highlight.arrowColor;
+        arrowSize = highlight.arrowSize;
+        arrowBorderWidth = highlight.arrowBorderWidth;
+        arrowBorderColor = highlight.arrowBorderColor;
       }
     }
 
@@ -135,53 +148,65 @@ export function getDrawLink<
     if (this.highlightedNeighbors && this.highlightedLink) {
       /** By Link Not Highlight */
       if (!currentLinkHighlighted) {
-        const fadeOptions = linkFade({
-          arrow: this.linkSettings.arrow,
-          arrowByHighlight: this.linkSettings.arrowByHighlight,
+        const fade = linkFade(
           linkOptions,
-          highlightProgress: this.highlightProgress,
-          highlightForArrowFadingMin: this.highlightSettings.highlightByLinkForArrowFadingMin,
-          highlightForLinkFadingMin: this.highlightSettings.highlightByLinkForLinkFadingMin,
-        });
-        alpha = fadeOptions.alpha;
-        arrowAlpha = fadeOptions.arrowAlpha;
+          this.highlightProgress,
+          this.linkSettings.arrow,
+          this.linkSettings.arrowByHighlight,
+          this.highlightSettings.highlightByLinkForLinkFadingMin,
+          this.highlightSettings.highlightByLinkForArrowFadingMin,
+          fadeResult,
+        );
+        alpha = fade.alpha;
+        arrowAlpha = fade.arrowAlpha;
       } else {
         /** By Link Highlight */
-        const highlightOptions = linkHighlight({
-          arrow: this.linkSettings.arrow,
-          arrowByHighlight: this.linkSettings.arrowByHighlight,
+        const highlight = linkHighlight(
           linkOptions,
-          highlightProgress: this.highlightProgress,
-          highlightForArrowBorderColor: this.highlightSettings.highlightByLinkForArrowBorderColor,
-          highlightForArrowBorderSizingAdditional:
-            this.highlightSettings.highlightByLinkForArrowBorderSizingAdditional,
-          highlightForArrowColor: this.highlightSettings.highlightByLinkForArrowColor,
-          highlightForArrowSizeAdditional:
-            this.highlightSettings.highlightByLinkForArrowSizeAdditional,
-          highlightForLinkColor: this.highlightSettings.highlightByLinkForLinkColor,
-          highlightForLinkSizeAdditional:
-            this.highlightSettings.highlightByLinkForLinkSizeAdditional,
-        });
-        arrowAlpha = highlightOptions.arrowAlpha;
-        color = highlightOptions.color;
-        width = highlightOptions.width;
-        arrowColor = highlightOptions.arrowColor;
-        arrowSize = highlightOptions.arrowSize;
-        arrowBorderWidth = highlightOptions.arrowBorderWidth;
-        arrowBorderColor = highlightOptions.arrowBorderColor;
+          this.highlightProgress,
+          this.linkSettings.arrow,
+          this.linkSettings.arrowByHighlight,
+          this.highlightSettings.highlightByLinkForLinkColor,
+          this.highlightSettings.highlightByLinkForLinkSizeAdditional,
+          this.highlightSettings.highlightByLinkForArrowColor,
+          this.highlightSettings.highlightByLinkForArrowBorderColor,
+          this.highlightSettings.highlightByLinkForArrowSizeAdditional,
+          this.highlightSettings.highlightByLinkForArrowBorderSizingAdditional,
+          highlightResult,
+        );
+        arrowAlpha = highlight.arrowAlpha;
+        color = highlight.color;
+        width = highlight.width;
+        arrowColor = highlight.arrowColor;
+        arrowSize = highlight.arrowSize;
+        arrowBorderWidth = highlight.arrowBorderWidth;
+        arrowBorderColor = highlight.arrowBorderColor;
       }
     }
 
     /** Link */
-    const highlightActive =
-      !!this.highlightedNeighbors && (!!this.highlightedNode || !!this.highlightedLink);
-    const linkBatchKey = highlightActive
-      ? `${alpha}|${color}|${width}`
-      : (link._drawKey ?? `${alpha}|${color}|${width}`);
-    let linkGroup = linkBatch[linkBatchKey];
+    if (color !== linkOptions.color || width !== linkOptions.width) {
+      linkStyleCached = false;
+    }
+    if (
+      arrowColor !== linkOptions.arrowColor ||
+      arrowBorderColor !== linkOptions.arrowBorderColor ||
+      arrowBorderWidth !== linkOptions.arrowBorderWidth
+    ) {
+      arrowStyleCached = false;
+    }
+    const linkBase = linkStyleCached
+      ? (link._drawKeyBase ?? `${color}|${width}`)
+      : `${color}|${width}`;
+    let alphaGroups = linkBatch[linkBase];
+    if (!alphaGroups) {
+      alphaGroups = new Map();
+      linkBatch[linkBase] = alphaGroups;
+    }
+    let linkGroup = alphaGroups.get(alpha);
     if (!linkGroup) {
       linkGroup = { alpha, color, width, items: [] };
-      linkBatch[linkBatchKey] = linkGroup;
+      alphaGroups.set(alpha, linkGroup);
     }
     let xStart = link.source.x;
     let yStart = link.source.y;
@@ -317,12 +342,15 @@ export function getDrawLink<
           angle = Math.atan2(tangentY, tangentX);
         }
       }
-      const arrowBatchKey =
-        highlightActive || this.linkSettings.arrowByHighlight
-          ? `${arrowAlpha}|${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`
-          : (link._arrowDrawKey ??
-            `${arrowAlpha}|${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`);
-      let arrowGroup = arrowBatch[arrowBatchKey];
+      const arrowBase = arrowStyleCached
+        ? (link._arrowDrawKeyBase ?? `${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`)
+        : `${arrowBorderColor}|${arrowBorderWidth}|${arrowColor}`;
+      let arrowAlphaGroups = arrowBatch[arrowBase];
+      if (!arrowAlphaGroups) {
+        arrowAlphaGroups = new Map();
+        arrowBatch[arrowBase] = arrowAlphaGroups;
+      }
+      let arrowGroup = arrowAlphaGroups.get(arrowAlpha);
       if (!arrowGroup) {
         arrowGroup = {
           alpha: arrowAlpha,
@@ -331,7 +359,7 @@ export function getDrawLink<
           color: arrowColor,
           items: [],
         };
-        arrowBatch[arrowBatchKey] = arrowGroup;
+        arrowAlphaGroups.set(arrowAlpha, arrowGroup);
       }
       const arrowItem = arrowItemPool.pop() ?? { x: 0, y: 0, size: 0, angle: 0 };
       arrowItem.x = xEndArrow;
@@ -353,6 +381,20 @@ export function getParticles<
   particleBatch: Record<string, LinkParticleDrawStyleGroup>,
   particleItemPool: LinkParticleDrawBatch[],
 ) {
+  const particleOptions: GetParticlePositionOptions = {
+    particle: { index: 0 },
+    xStart: 0,
+    yStart: 0,
+    xEnd: 0,
+    yEnd: 0,
+    xControl: 0,
+    yControl: 0,
+    distance: 0,
+    totalCount: 0,
+    speed: 0,
+    now: 0,
+  };
+
   return function drawParticles(
     this: GraphCanvas<NodeData, LinkData>,
     link: LinkInterface<NodeData, LinkData>,
@@ -391,21 +433,22 @@ export function getParticles<
       };
       particleBatch[particleBatchKey] = particleGroup;
     }
-    this.particles[index].forEach((particle, _, particles) => {
-      if (!this.context) return;
-      getParticlePosition({
-        distance: link._distance ?? 0,
-        particle,
-        totalCount: particles.length,
-        xEnd: link._x2 ?? 0,
-        xStart: link._x1 ?? 0,
-        yEnd: link._y2 ?? 0,
-        yStart: link._y1 ?? 0,
-        xControl: link._cx ?? 0,
-        yControl: link._cy ?? 0,
-        speed,
-        now,
-      });
+    const particles = this.particles[index];
+    particleOptions.distance = link._distance ?? 0;
+    particleOptions.totalCount = particles.length;
+    particleOptions.speed = speed;
+    particleOptions.now = now;
+    particleOptions.xEnd = link._x2 ?? 0;
+    particleOptions.xStart = link._x1 ?? 0;
+    particleOptions.yEnd = link._y2 ?? 0;
+    particleOptions.yStart = link._y1 ?? 0;
+    particleOptions.xControl = link._cx ?? 0;
+    particleOptions.yControl = link._cy ?? 0;
+    for (let i = 0; i < particles.length; i++) {
+      const particle = particles[i];
+      if (!this.context) continue;
+      particleOptions.particle = particle;
+      getParticlePosition(particleOptions);
       if (particle.x != undefined && particle.y != undefined) {
         const particleItem = particleItemPool.pop() ?? { x: 0, y: 0, r: 0 };
         particleItem.x = particle.x;
@@ -413,6 +456,6 @@ export function getParticles<
         particleItem.r = linkOptions.particleRadius;
         particleGroup.items.push(particleItem);
       }
-    });
+    }
   };
 }

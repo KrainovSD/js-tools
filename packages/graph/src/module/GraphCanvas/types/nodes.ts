@@ -21,11 +21,11 @@ export interface NodeInterface<NodeData extends Record<string, unknown>>
   image?: HTMLImageElement | string;
   _selected?: boolean;
   data?: NodeData;
-  _drawKey?: string;
+  _drawKeyBase?: string;
   _labelFontKey?: string;
-  _labelTextKey?: string;
+  _labelTextKeyBase?: string;
   _textFontKey?: string;
-  _textTextKey?: string;
+  _textTextKeyBase?: string;
 }
 
 export type NodeShape = "circle" | "square" | "text";
@@ -50,6 +50,8 @@ export type NodeDrawStyleGroup = {
   items: NodeDrawBatch[];
 };
 
+export type NodeDrawStyleGroups = Record<string, Map<number, NodeDrawStyleGroup>>;
+
 export type NodeTextDrawBatch = {
   text: string;
   x: number;
@@ -62,5 +64,10 @@ export type NodeTextDrawStyleGroup = {
   color: string;
   items: NodeTextDrawBatch[];
 };
+
+export type NodeTextDrawStyleGroups = Record<
+  string,
+  Record<string, Map<number, NodeTextDrawStyleGroup>>
+>;
 
 export type DeferredDraw = () => void;

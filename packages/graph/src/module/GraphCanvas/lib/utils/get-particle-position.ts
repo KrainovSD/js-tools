@@ -1,6 +1,6 @@
 import type { LinkParticle } from "../../types";
 
-type GetParticlePositionOptions = {
+export type GetParticlePositionOptions = {
   particle: LinkParticle;
   xStart: number;
   yStart: number;

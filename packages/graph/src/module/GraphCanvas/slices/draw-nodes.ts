@@ -1,29 +1,47 @@
 import { isNumber } from "@krainovsd/js-helpers";
 import type { GraphCanvas } from "../GraphCanvas";
 import { isNodeVisible, nodeFade, nodeHighlight } from "../lib";
+import type { NodeFadeResult, NodeHighlightResult } from "../lib/utils/node-highlight";
 import type {
   Area,
   DeferredDraw,
   NodeDrawBatch,
-  NodeDrawStyleGroup,
+  NodeDrawStyleGroups,
   NodeInterface,
   NodeTextDrawBatch,
-  NodeTextDrawStyleGroup,
+  NodeTextDrawStyleGroups,
 } from "../types";
 
 export function getDrawNode<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 >(
-  nodeBatch: Record<string, NodeDrawStyleGroup>,
-  nodeImageBatch: Record<string, NodeDrawStyleGroup>,
-  textBatch: Record<string, Record<string, NodeTextDrawStyleGroup>>,
+  nodeBatch: NodeDrawStyleGroups,
+  nodeImageBatch: NodeDrawStyleGroups,
+  textBatch: NodeTextDrawStyleGroups,
   deferredNodeRender: DeferredDraw[],
   deferredTextRender: DeferredDraw[],
   area: Area,
   nodeItemPool: NodeDrawBatch[],
   textItemPool: NodeTextDrawBatch[],
 ) {
+  const fadingResult: NodeFadeResult = { alpha: 0, color: "", textAlpha: 0, labelAlpha: 0 };
+  const highlightResult: NodeHighlightResult = {
+    color: "",
+    borderColor: "",
+    borderWidth: 0,
+    radiusInitial: 0,
+    widthInitial: 0,
+    heightInitial: 0,
+    textSize: 0,
+    textShiftX: 0,
+    textShiftY: 0,
+    textWeight: 0,
+    labelSize: 0,
+    labelWeight: 0,
+    sizeCoefficient: 1,
+  };
+
   return function drawNode(
     this: GraphCanvas<NodeData, LinkData>,
     node: NodeInterface<NodeData>,
@@ -66,63 +84,58 @@ export function getDrawNode<
     let labelSize = nodeOptions.labelSize;
     let labelWeight = nodeOptions.labelWeight;
     let labelAlpha = nodeOptions.labelAlpha;
+    let nodeStyleCached = true;
+    let nodeFontCached = true;
     /** Highlight */
     if (this.highlightedNeighbors && this.highlightedNode) {
       /** By Node Not Highlight */
       if (!this.highlightedNeighbors.has(node.id) && this.highlightedNode.id != node.id) {
-        const fadingOptions = nodeFade({
-          highlightProgress: this.highlightProgress,
+        const fading = nodeFade(
           nodeOptions,
-          highlightForLabelFadingMin: this.highlightSettings.highlightByNodeForLabelFadingMin,
-          highlightForNodeColorFading: this.highlightSettings.highlightByNodeForNodeColorFading,
-          highlightForNodeFadingMin: this.highlightSettings.highlightByNodeForNodeFadingMin,
-          highlightForTextFadingMin: this.highlightSettings.highlightByNodeForTextFadingMin,
-        });
-        alpha = fadingOptions.alpha;
-        color = fadingOptions.color;
-        textAlpha = fadingOptions.textAlpha;
-        labelAlpha = fadingOptions.labelAlpha;
+          this.highlightProgress,
+          this.highlightSettings.highlightByNodeForNodeFadingMin,
+          this.highlightSettings.highlightByNodeForTextFadingMin,
+          this.highlightSettings.highlightByNodeForLabelFadingMin,
+          this.highlightSettings.highlightByNodeForNodeColorFading,
+          fadingResult,
+        );
+        alpha = fading.alpha;
+        color = fading.color;
+        textAlpha = fading.textAlpha;
+        labelAlpha = fading.labelAlpha;
       } else if (
         !this.highlightSettings.highlightByNodeOnlyRoot ||
         (this.highlightSettings.highlightByNodeOnlyRoot && this.highlightedNode.id === node.id)
       ) {
         /** By Node Highlight */
-        const highlightOptions = nodeHighlight({
-          highlightProgress: this.highlightProgress,
+        const highlight = nodeHighlight(
           nodeOptions,
-          highlightForLabelSizingAdditional:
-            this.highlightSettings.highlightByNodeForLabelSizingAdditional,
-          highlightForLabelWeightAdditional:
-            this.highlightSettings.highlightByNodeForLabelWeightAdditional,
-          highlightForNodeBorderColor: this.highlightSettings.highlightByNodeForNodeBorderColor,
-          highlightForNodeBorderSizingAdditional:
-            this.highlightSettings.highlightByNodeForNodeBorderSizingAdditional,
-          highlightForNodeColor: this.highlightSettings.highlightByNodeForNodeColor,
-          highlightForNodeSizingAdditional:
-            this.highlightSettings.highlightByNodeForNodeSizingAdditional,
-          highlightForNodeSizingAdditionalCoefficient:
-            this.highlightSettings.highlightByNodeForNodeSizingAdditionalCoefficient,
-          highlightForTextShiftXAdditional:
-            this.highlightSettings.highlightByNodeForTextShiftXAdditional,
-          highlightForTextShiftYAdditional:
-            this.highlightSettings.highlightByNodeForTextShiftYAdditional,
-          highlightForTextSizingAdditional:
-            this.highlightSettings.highlightByNodeForTextSizingAdditional,
-          highlightForTextWeightAdditional:
-            this.highlightSettings.highlightByNodeForTextWeightAdditional,
-        });
-        color = highlightOptions.color;
-        borderColor = highlightOptions.borderColor;
-        borderWidth = highlightOptions.borderWidth;
-        radius = highlightOptions.radiusInitial;
-        width = highlightOptions.widthInitial;
-        height = highlightOptions.heightInitial;
-        textSize = highlightOptions.textSize;
-        textShiftX = highlightOptions.textShiftX;
-        textShiftY = highlightOptions.textShiftY;
-        textWeight = highlightOptions.textWeight;
-        labelSize = highlightOptions.labelSize;
-        labelWeight = highlightOptions.labelWeight;
+          this.highlightProgress,
+          this.highlightSettings.highlightByNodeForNodeColor,
+          this.highlightSettings.highlightByNodeForNodeSizingAdditional,
+          this.highlightSettings.highlightByNodeForNodeSizingAdditionalCoefficient,
+          this.highlightSettings.highlightByNodeForNodeBorderColor,
+          this.highlightSettings.highlightByNodeForNodeBorderSizingAdditional,
+          this.highlightSettings.highlightByNodeForTextSizingAdditional,
+          this.highlightSettings.highlightByNodeForTextShiftXAdditional,
+          this.highlightSettings.highlightByNodeForTextShiftYAdditional,
+          this.highlightSettings.highlightByNodeForTextWeightAdditional,
+          this.highlightSettings.highlightByNodeForLabelSizingAdditional,
+          this.highlightSettings.highlightByNodeForLabelWeightAdditional,
+          highlightResult,
+        );
+        color = highlight.color;
+        borderColor = highlight.borderColor;
+        borderWidth = highlight.borderWidth;
+        radius = highlight.radiusInitial;
+        width = highlight.widthInitial;
+        height = highlight.heightInitial;
+        textSize = highlight.textSize;
+        textShiftX = highlight.textShiftX;
+        textShiftY = highlight.textShiftY;
+        textWeight = highlight.textWeight;
+        labelSize = highlight.labelSize;
+        labelWeight = highlight.labelWeight;
       }
     }
     if (this.highlightedNeighbors && this.highlightedLink) {
@@ -132,57 +145,50 @@ export function getDrawNode<
         this.highlightedLink.source !== node &&
         this.highlightedLink.target !== node
       ) {
-        const fadingOptions = nodeFade({
-          highlightProgress: this.highlightProgress,
+        const fading = nodeFade(
           nodeOptions,
-          highlightForLabelFadingMin: this.highlightSettings.highlightByLinkForLabelFadingMin,
-          highlightForNodeColorFading: this.highlightSettings.highlightByLinkForNodeColorFading,
-          highlightForNodeFadingMin: this.highlightSettings.highlightByLinkForNodeFadingMin,
-          highlightForTextFadingMin: this.highlightSettings.highlightByLinkForTextFadingMin,
-        });
-        alpha = fadingOptions.alpha;
-        color = fadingOptions.color;
-        textAlpha = fadingOptions.textAlpha;
-        labelAlpha = fadingOptions.labelAlpha;
+          this.highlightProgress,
+          this.highlightSettings.highlightByLinkForNodeFadingMin,
+          this.highlightSettings.highlightByLinkForTextFadingMin,
+          this.highlightSettings.highlightByLinkForLabelFadingMin,
+          this.highlightSettings.highlightByLinkForNodeColorFading,
+          fadingResult,
+        );
+        alpha = fading.alpha;
+        color = fading.color;
+        textAlpha = fading.textAlpha;
+        labelAlpha = fading.labelAlpha;
       } else {
         /** By Link Highlight */
 
-        const highlightOptions = nodeHighlight({
-          highlightProgress: this.highlightProgress,
+        const highlight = nodeHighlight(
           nodeOptions,
-          highlightForLabelSizingAdditional:
-            this.highlightSettings.highlightByLinkForLabelSizingAdditional,
-          highlightForLabelWeightAdditional:
-            this.highlightSettings.highlightByLinkForLabelWeightAdditional,
-          highlightForNodeBorderColor: this.highlightSettings.highlightByLinkForNodeBorderColor,
-          highlightForNodeBorderSizingAdditional:
-            this.highlightSettings.highlightByLinkForNodeBorderSizingAdditional,
-          highlightForNodeColor: this.highlightSettings.highlightByLinkForNodeColor,
-          highlightForNodeSizingAdditional:
-            this.highlightSettings.highlightByLinkForNodeSizingAdditional,
-          highlightForNodeSizingAdditionalCoefficient:
-            this.highlightSettings.highlightByLinkForNodeSizingAdditionalCoefficient,
-          highlightForTextShiftXAdditional:
-            this.highlightSettings.highlightByLinkForTextShiftXAdditional,
-          highlightForTextShiftYAdditional:
-            this.highlightSettings.highlightByLinkForTextShiftYAdditional,
-          highlightForTextSizingAdditional:
-            this.highlightSettings.highlightByLinkForTextSizingAdditional,
-          highlightForTextWeightAdditional:
-            this.highlightSettings.highlightByLinkForTextWeightAdditional,
-        });
-        color = highlightOptions.color;
-        borderColor = highlightOptions.borderColor;
-        borderWidth = highlightOptions.borderWidth;
-        radius = highlightOptions.radiusInitial;
-        width = highlightOptions.widthInitial;
-        height = highlightOptions.heightInitial;
-        textSize = highlightOptions.textSize;
-        textShiftX = highlightOptions.textShiftX;
-        textShiftY = highlightOptions.textShiftY;
-        textWeight = highlightOptions.textWeight;
-        labelSize = highlightOptions.labelSize;
-        labelWeight = highlightOptions.labelWeight;
+          this.highlightProgress,
+          this.highlightSettings.highlightByLinkForNodeColor,
+          this.highlightSettings.highlightByLinkForNodeSizingAdditional,
+          this.highlightSettings.highlightByLinkForNodeSizingAdditionalCoefficient,
+          this.highlightSettings.highlightByLinkForNodeBorderColor,
+          this.highlightSettings.highlightByLinkForNodeBorderSizingAdditional,
+          this.highlightSettings.highlightByLinkForTextSizingAdditional,
+          this.highlightSettings.highlightByLinkForTextShiftXAdditional,
+          this.highlightSettings.highlightByLinkForTextShiftYAdditional,
+          this.highlightSettings.highlightByLinkForTextWeightAdditional,
+          this.highlightSettings.highlightByLinkForLabelSizingAdditional,
+          this.highlightSettings.highlightByLinkForLabelWeightAdditional,
+          highlightResult,
+        );
+        color = highlight.color;
+        borderColor = highlight.borderColor;
+        borderWidth = highlight.borderWidth;
+        radius = highlight.radiusInitial;
+        width = highlight.widthInitial;
+        height = highlight.heightInitial;
+        textSize = highlight.textSize;
+        textShiftX = highlight.textShiftX;
+        textShiftY = highlight.textShiftY;
+        textWeight = highlight.textWeight;
+        labelSize = highlight.labelSize;
+        labelWeight = highlight.labelWeight;
       }
     }
     node._radius = radius;
@@ -200,25 +206,37 @@ export function getDrawNode<
     }
     node._visible = true;
 
-    const highlightActive =
-      !!this.highlightedNeighbors && (!!this.highlightedNode || !!this.highlightedLink);
-    const nodeBatchKey = highlightActive
-      ? `${alpha}|${borderColor}|${borderWidth}|${color}`
-      : (node._drawKey ?? `${alpha}|${borderColor}|${borderWidth}|${color}`);
-    let nodeGroup: NodeDrawStyleGroup | undefined;
+    if (
+      color !== nodeOptions.color ||
+      borderColor !== nodeOptions.borderColor ||
+      borderWidth !== nodeOptions.borderWidth
+    ) {
+      nodeStyleCached = false;
+    }
+    if (
+      labelSize !== nodeOptions.labelSize ||
+      labelWeight !== nodeOptions.labelWeight ||
+      textSize !== nodeOptions.textSize ||
+      textWeight !== nodeOptions.textWeight
+    ) {
+      nodeFontCached = false;
+    }
+    const nodeBase = nodeStyleCached
+      ? (node._drawKeyBase ?? `${borderColor}|${borderWidth}|${color}`)
+      : `${borderColor}|${borderWidth}|${color}`;
+    const shapeBatch = node.image ? nodeImageBatch : nodeBatch;
+    let alphaGroups = shapeBatch[nodeBase];
+    if (!alphaGroups) {
+      alphaGroups = new Map();
+      shapeBatch[nodeBase] = alphaGroups;
+    }
+    let nodeGroup = alphaGroups.get(alpha);
+    if (!nodeGroup) {
+      nodeGroup = { alpha, bcolor: borderColor, width: borderWidth, color, items: [] };
+      alphaGroups.set(alpha, nodeGroup);
+    }
     let image: HTMLImageElement | undefined;
-    if (!node.image) {
-      nodeGroup = nodeBatch[nodeBatchKey];
-      if (!nodeGroup) {
-        nodeGroup = { alpha, bcolor: borderColor, width: borderWidth, color, items: [] };
-        nodeBatch[nodeBatchKey] = nodeGroup;
-      }
-    } else {
-      nodeGroup = nodeImageBatch[nodeBatchKey];
-      if (!nodeGroup) {
-        nodeGroup = { alpha, bcolor: borderColor, width: borderWidth, color, items: [] };
-        nodeImageBatch[nodeBatchKey] = nodeGroup;
-      }
+    if (node.image) {
       if (node.image instanceof HTMLImageElement) {
         image = node.image;
       } else {
@@ -257,17 +275,20 @@ export function getDrawNode<
         y = node.y + textSize / 4 - (labelLines.length - 1) * (textSize / 2);
         weight = textWeight;
       }
-      const font = highlightActive
-        ? `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`
-        : (node._labelFontKey ??
-          `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`);
+      const font = nodeFontCached
+        ? (node._labelFontKey ??
+          `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`)
+        : `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`;
       textBatch[font] ??= {};
       const fontBatch = textBatch[font];
-      const textBatchKey = highlightActive
-        ? `${labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`
-        : (node._labelTextKey ??
-          `${labelAlpha}|${nodeOptions.labelAlign}|${nodeOptions.labelColor}`);
-      let textGroup = fontBatch[textBatchKey];
+      const labelBase =
+        node._labelTextKeyBase ?? `${nodeOptions.labelAlign}|${nodeOptions.labelColor}`;
+      let labelGroups = fontBatch[labelBase];
+      if (!labelGroups) {
+        labelGroups = new Map();
+        fontBatch[labelBase] = labelGroups;
+      }
+      let textGroup = labelGroups.get(labelAlpha);
       if (!textGroup) {
         textGroup = {
           alpha: labelAlpha,
@@ -275,7 +296,7 @@ export function getDrawNode<
           color: nodeOptions.labelColor,
           items: [],
         };
-        fontBatch[textBatchKey] = textGroup;
+        labelGroups.set(labelAlpha, textGroup);
       }
       for (let i = 0; i < labelLines.length; i++) {
         const line = labelLines[i];
@@ -325,16 +346,19 @@ export function getDrawNode<
       if (nodeOptions.shape === "square" || nodeOptions.shape === "text") {
         y += height / 2;
       }
-      const font = highlightActive
-        ? `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`
-        : (node._textFontKey ??
-          `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`);
+      const font = nodeFontCached
+        ? (node._textFontKey ??
+          `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`)
+        : `${nodeOptions.textStyle} normal ${textWeight} ${textSize}px ${nodeOptions.textFont}`;
       textBatch[font] ??= {};
       const fontBatch = textBatch[font];
-      const textBatchKey = highlightActive
-        ? `${textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`
-        : (node._textTextKey ?? `${textAlpha}|${nodeOptions.textAlign}|${nodeOptions.textColor}`);
-      let textGroup = fontBatch[textBatchKey];
+      const textBase = node._textTextKeyBase ?? `${nodeOptions.textAlign}|${nodeOptions.textColor}`;
+      let textGroups = fontBatch[textBase];
+      if (!textGroups) {
+        textGroups = new Map();
+        fontBatch[textBase] = textGroups;
+      }
+      let textGroup = textGroups.get(textAlpha);
       if (!textGroup) {
         textGroup = {
           alpha: textAlpha,
@@ -342,7 +366,7 @@ export function getDrawNode<
           color: nodeOptions.textColor,
           items: [],
         };
-        fontBatch[textBatchKey] = textGroup;
+        textGroups.set(textAlpha, textGroup);
       }
       for (let i = 0; i < textLines.length; i++) {
         const line = textLines[i];

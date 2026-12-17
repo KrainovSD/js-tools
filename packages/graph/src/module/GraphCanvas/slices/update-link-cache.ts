@@ -34,8 +34,8 @@ export function updateLinkCache<
         cache.color = linkOptions.color;
         cache.arrowColor = linkOptions.arrowColor;
         cache.width = linkOptions.width;
-        link._drawKey = `${cache.alpha}|${cache.color}|${cache.width}`;
-        link._arrowDrawKey = `${cache.arrowAlpha}|${cache.arrowBorderColor}|${cache.arrowBorderWidth}|${cache.arrowColor}`;
+        link._drawKeyBase = `${cache.color}|${cache.width}`;
+        link._arrowDrawKeyBase = `${cache.arrowBorderColor}|${cache.arrowBorderWidth}|${cache.arrowColor}`;
       }
     }
     return;
@@ -59,8 +59,8 @@ export function updateLinkCache<
       linkOptionsGetter,
     );
     this.linkOptionsCache[i] = linkOptions;
-    link._drawKey = `${linkOptions.alpha}|${linkOptions.color}|${linkOptions.width}`;
-    link._arrowDrawKey = `${linkOptions.arrowAlpha}|${linkOptions.arrowBorderColor}|${linkOptions.arrowBorderWidth}|${linkOptions.arrowColor}`;
+    link._drawKeyBase = `${linkOptions.color}|${linkOptions.width}`;
+    link._arrowDrawKeyBase = `${linkOptions.arrowBorderColor}|${linkOptions.arrowBorderWidth}|${linkOptions.arrowColor}`;
     link._particleDrawKey = `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
     if (this.linkSettings.curve) {
       const id = `${targetId}${sourceId}`;

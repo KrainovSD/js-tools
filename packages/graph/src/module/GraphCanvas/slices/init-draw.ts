@@ -4,15 +4,15 @@ import type {
   Area,
   DeferredDraw,
   LinkArrowDrawBatch,
-  LinkArrowDrawStyleGroup,
+  LinkArrowDrawStyleGroups,
   LinkDrawBatch,
-  LinkDrawStyleGroup,
+  LinkDrawStyleGroups,
   LinkParticleDrawBatch,
   LinkParticleDrawStyleGroup,
   NodeDrawBatch,
-  NodeDrawStyleGroup,
+  NodeDrawStyleGroups,
   NodeTextDrawBatch,
-  NodeTextDrawStyleGroup,
+  NodeTextDrawStyleGroups,
 } from "../types";
 import { getDrawLink, getParticles } from "./draw-links";
 import { getDrawNode } from "./draw-nodes";
@@ -24,7 +24,7 @@ const EMPTY_DASH: number[] = [];
 
 type StyleGroup<T> = { items: T[] };
 
-function clearBatchPooled<T>(batch: Record<string, StyleGroup<T>>, pool: T[]) {
+function clearFlatBatchPooled<T>(batch: Record<string, StyleGroup<T>>, pool: T[]) {
   // eslint-disable-next-line guard-for-in
   for (const key in batch) {
     const items = batch[key].items;
@@ -35,20 +35,51 @@ function clearBatchPooled<T>(batch: Record<string, StyleGroup<T>>, pool: T[]) {
   }
 }
 
-function clearNestedBatchPooled<T>(
-  batch: Record<string, Record<string, StyleGroup<T>>>,
+function clearBatchPooled<T>(
+  batch: Record<string, Map<number, StyleGroup<T>>>,
   pool: T[],
+  keepGroups: boolean,
+) {
+  // eslint-disable-next-line guard-for-in
+  for (const key in batch) {
+    const groups = batch[key];
+    for (const group of groups.values()) {
+      const items = group.items;
+      for (let i = 0; i < items.length; i++) {
+        pool.push(items[i]);
+      }
+      items.length = 0;
+    }
+    if (!keepGroups) {
+      delete batch[key];
+    }
+  }
+}
+
+function clearNestedBatchPooled<T>(
+  batch: Record<string, Record<string, Map<number, StyleGroup<T>>>>,
+  pool: T[],
+  keepGroups: boolean,
 ) {
   // eslint-disable-next-line guard-for-in
   for (const outerKey in batch) {
     const inner = batch[outerKey];
     // eslint-disable-next-line guard-for-in
     for (const innerKey in inner) {
-      const items = inner[innerKey].items;
-      for (let i = 0; i < items.length; i++) {
-        pool.push(items[i]);
+      const groups = inner[innerKey];
+      for (const group of groups.values()) {
+        const items = group.items;
+        for (let i = 0; i < items.length; i++) {
+          pool.push(items[i]);
+        }
+        items.length = 0;
       }
-      items.length = 0;
+      if (!keepGroups) {
+        delete inner[innerKey];
+      }
+    }
+    if (!keepGroups) {
+      delete batch[outerKey];
     }
   }
 }
@@ -60,14 +91,14 @@ export function initDraw<
   const drawStats = new RollingStats(60);
   let emittedFps = -1;
   let emittedDraw = -1;
-  const nodeBatch: Record<string, NodeDrawStyleGroup> = {};
-  const nodeImageBatch: Record<string, NodeDrawStyleGroup> = {};
-  const textBatch: Record<string, Record<string, NodeTextDrawStyleGroup>> = {};
+  const nodeBatch: NodeDrawStyleGroups = {};
+  const nodeImageBatch: NodeDrawStyleGroups = {};
+  const textBatch: NodeTextDrawStyleGroups = {};
   const deferredNodeDraw: DeferredDraw[] = [];
   const deferredTextDraw: DeferredDraw[] = [];
-  const linkBatch: Record<string, LinkDrawStyleGroup> = {};
+  const linkBatch: LinkDrawStyleGroups = {};
   const particleBatch: Record<string, LinkParticleDrawStyleGroup> = {};
-  const arrowBatch: Record<string, LinkArrowDrawStyleGroup> = {};
+  const arrowBatch: LinkArrowDrawStyleGroups = {};
   const highlightedLinkIndexes: number[] = [];
   const area: Area = { left: 0, right: 0, top: 0, bottom: 0 };
   const linkItemPool: LinkDrawBatch[] = [];
@@ -93,6 +124,7 @@ export function initDraw<
     arrowItemPool,
   );
   const drawParticles = getParticles<NodeData, LinkData>(particleBatch, particleItemPool);
+  let prevHighlightActive = false;
 
   function draw(this: GraphCanvas<NodeData, LinkData>) {
     const startTime = performance.now();
@@ -120,8 +152,9 @@ export function initDraw<
       this.listeners.onDraw.call(this);
       return;
     }
+    const highlightActive = !!this.highlightedNode || !!this.highlightedLink;
     const steadyHover =
-      (!!this.highlightedNode || !!this.highlightedLink) &&
+      highlightActive &&
       this.highlightPositive &&
       this.highlightProgress === 1 &&
       !this.simulationWorking &&
@@ -138,20 +171,23 @@ export function initDraw<
     this.context.clearRect(0, 0, this.width, this.height);
     this.context.translate(this.areaTransform.x, this.areaTransform.y);
     this.context.scale(this.areaTransform.k, this.areaTransform.k);
+    const prevHighlightActiveFrame = prevHighlightActive;
+    prevHighlightActive = highlightActive;
     if (!useBatchesCache) {
-      clearBatchPooled(nodeBatch, nodeItemPool);
-      clearBatchPooled(nodeImageBatch, nodeItemPool);
-      clearNestedBatchPooled(textBatch, textItemPool);
+      const keepGroups = !highlightActive && !prevHighlightActiveFrame;
+      clearBatchPooled(nodeBatch, nodeItemPool, keepGroups);
+      clearBatchPooled(nodeImageBatch, nodeItemPool, keepGroups);
+      clearNestedBatchPooled(textBatch, textItemPool, keepGroups);
       deferredNodeDraw.length = 0;
       deferredTextDraw.length = 0;
-      clearBatchPooled(linkBatch, linkItemPool);
-      clearBatchPooled(arrowBatch, arrowItemPool);
+      clearBatchPooled(linkBatch, linkItemPool, keepGroups);
+      clearBatchPooled(arrowBatch, arrowItemPool, keepGroups);
       highlightedLinkIndexes.length = 0;
       this._batchesDirty = !steadyHover;
       this.nodes.forEach(drawNode, this);
       this.links.forEach(drawLink, this);
     }
-    clearBatchPooled(particleBatch, particleItemPool);
+    clearFlatBatchPooled(particleBatch, particleItemPool);
     if (this.linkSettings.particles) {
       const now = performance.now();
       for (let i = 0; i < highlightedLinkIndexes.length; i++) {
@@ -189,30 +225,28 @@ export function initDraw<
   return draw.bind(this);
 }
 
-function paintLinkBatch(
-  context: CanvasRenderingContext2D,
-  batch: Record<string, LinkDrawStyleGroup>,
-) {
+function paintLinkBatch(context: CanvasRenderingContext2D, batch: LinkDrawStyleGroups) {
   // eslint-disable-next-line guard-for-in
-  for (const key in batch) {
-    const group = batch[key];
-    context.beginPath();
-    context.globalAlpha = group.alpha;
-    context.strokeStyle = group.color;
-    context.lineWidth = group.width;
-    context.setLineDash(EMPTY_DASH);
-    const items = group.items;
-    for (let j = 0; j < items.length; j++) {
-      const item = items[j];
-      if (!item.curve) {
-        context.moveTo(item.xStart, item.yStart);
-        context.lineTo(item.xEnd, item.yEnd);
-      } else {
-        context.moveTo(item.xStart, item.yStart);
-        context.quadraticCurveTo(item.xControl, item.yControl, item.xEnd, item.yEnd);
+  for (const base in batch) {
+    for (const group of batch[base].values()) {
+      context.beginPath();
+      context.globalAlpha = group.alpha;
+      context.strokeStyle = group.color;
+      context.lineWidth = group.width;
+      context.setLineDash(EMPTY_DASH);
+      const items = group.items;
+      for (let j = 0; j < items.length; j++) {
+        const item = items[j];
+        if (!item.curve) {
+          context.moveTo(item.xStart, item.yStart);
+          context.lineTo(item.xEnd, item.yEnd);
+        } else {
+          context.moveTo(item.xStart, item.yStart);
+          context.quadraticCurveTo(item.xControl, item.yControl, item.xEnd, item.yEnd);
+        }
       }
+      context.stroke();
     }
-    context.stroke();
   }
 }
 
@@ -241,150 +275,30 @@ function paintParticleBatch(
   }
 }
 
-function paintArrowBatch(
-  context: CanvasRenderingContext2D,
-  batch: Record<string, LinkArrowDrawStyleGroup>,
-) {
+function paintArrowBatch(context: CanvasRenderingContext2D, batch: LinkArrowDrawStyleGroups) {
   // eslint-disable-next-line guard-for-in
-  for (const key in batch) {
-    const group = batch[key];
-    context.beginPath();
-    context.globalAlpha = group.alpha;
-    context.strokeStyle = group.bcolor;
-    context.lineWidth = group.width;
-    context.fillStyle = group.color;
-    const items = group.items;
-    for (let j = 0; j < items.length; j++) {
-      const item = items[j];
-      context.moveTo(item.x, item.y);
-      const cosA = Math.cos(item.angle);
-      const sinA = Math.sin(item.angle);
-      const cos1 = cosA * COS_PI_6 + sinA * SIN_PI_6;
-      const sin1 = sinA * COS_PI_6 - cosA * SIN_PI_6;
-      const cos2 = cosA * COS_PI_6 - sinA * SIN_PI_6;
-      const sin2 = sinA * COS_PI_6 + cosA * SIN_PI_6;
-      context.lineTo(item.x - item.size * cos1, item.y - item.size * sin1);
-      context.lineTo(item.x - item.size * cos2, item.y - item.size * sin2);
-      context.closePath();
-    }
-    context.fill();
-    if (group.width > 0) {
-      context.stroke();
-    }
-  }
-}
-
-function paintNodeBatch(
-  context: CanvasRenderingContext2D,
-  batch: Record<string, NodeDrawStyleGroup>,
-  textNodeDebug: boolean,
-) {
-  // eslint-disable-next-line guard-for-in
-  for (const key in batch) {
-    const group = batch[key];
-    context.beginPath();
-    context.globalAlpha = group.alpha;
-    context.strokeStyle = group.bcolor;
-    context.lineWidth = group.width;
-    context.fillStyle = group.color;
-    const items = group.items;
-    for (let j = 0; j < items.length; j++) {
-      const item = items[j];
-      switch (item.shape) {
-        case "circle": {
-          context.moveTo(item.x + item.radius, item.y);
-          context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
-          break;
-        }
-        case "square": {
-          context.roundRect(
-            item.x - item.width / 2,
-            item.y - item.height / 2,
-            item.width,
-            item.height,
-            item.radius,
-          );
-          break;
-        }
-        case "text": {
-          if (textNodeDebug) {
-            context.rect(
-              item.x - item.width / 2,
-              item.y - item.height / 2,
-              item.width,
-              item.height,
-            );
-          }
-          break;
-        }
-        default: {
-        }
-      }
-    }
-    context.fill();
-    if (group.width > 0) {
-      context.stroke();
-    }
-  }
-}
-
-function paintNodeImageBatch(
-  context: CanvasRenderingContext2D,
-  batch: Record<string, NodeDrawStyleGroup>,
-) {
-  // eslint-disable-next-line guard-for-in
-  for (const key in batch) {
-    const group = batch[key];
-    context.globalAlpha = group.alpha;
-    context.strokeStyle = group.bcolor;
-    context.lineWidth = group.width;
-    context.fillStyle = group.color;
-    const items = group.items;
-    for (let j = 0; j < items.length; j++) {
-      const item = items[j];
-      if (!item.image) continue;
+  for (const base in batch) {
+    for (const group of batch[base].values()) {
       context.beginPath();
-      switch (item.shape) {
-        case "circle": {
-          context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
-          context.closePath();
-          context.save();
-          context.clip();
-          context.drawImage(
-            item.image,
-            item.x - item.radius,
-            item.y - item.radius,
-            item.radius * 2,
-            item.radius * 2,
-          );
-          context.restore();
-          break;
-        }
-        case "square": {
-          context.roundRect(
-            item.x - item.width / 2,
-            item.y - item.height / 2,
-            item.width,
-            item.height,
-            item.radius,
-          );
-          context.closePath();
-          context.save();
-          context.clip();
-          context.drawImage(
-            item.image,
-            item.x - item.width / 2,
-            item.y - item.height / 2,
-            item.width,
-            item.height,
-          );
-          context.restore();
-          break;
-        }
-        default: {
-          continue;
-        }
+      context.globalAlpha = group.alpha;
+      context.strokeStyle = group.bcolor;
+      context.lineWidth = group.width;
+      context.fillStyle = group.color;
+      const items = group.items;
+      for (let j = 0; j < items.length; j++) {
+        const item = items[j];
+        context.moveTo(item.x, item.y);
+        const cosA = Math.cos(item.angle);
+        const sinA = Math.sin(item.angle);
+        const cos1 = cosA * COS_PI_6 + sinA * SIN_PI_6;
+        const sin1 = sinA * COS_PI_6 - cosA * SIN_PI_6;
+        const cos2 = cosA * COS_PI_6 - sinA * SIN_PI_6;
+        const sin2 = sinA * COS_PI_6 + cosA * SIN_PI_6;
+        context.lineTo(item.x - item.size * cos1, item.y - item.size * sin1);
+        context.lineTo(item.x - item.size * cos2, item.y - item.size * sin2);
+        context.closePath();
       }
+      context.fill();
       if (group.width > 0) {
         context.stroke();
       }
@@ -392,24 +306,142 @@ function paintNodeImageBatch(
   }
 }
 
-function paintTextBatch(
+function paintNodeBatch(
   context: CanvasRenderingContext2D,
-  batch: Record<string, Record<string, NodeTextDrawStyleGroup>>,
+  batch: NodeDrawStyleGroups,
+  textNodeDebug: boolean,
 ) {
+  // eslint-disable-next-line guard-for-in
+  for (const base in batch) {
+    for (const group of batch[base].values()) {
+      context.beginPath();
+      context.globalAlpha = group.alpha;
+      context.strokeStyle = group.bcolor;
+      context.lineWidth = group.width;
+      context.fillStyle = group.color;
+      const items = group.items;
+      for (let j = 0; j < items.length; j++) {
+        const item = items[j];
+        switch (item.shape) {
+          case "circle": {
+            context.moveTo(item.x + item.radius, item.y);
+            context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
+            break;
+          }
+          case "square": {
+            context.roundRect(
+              item.x - item.width / 2,
+              item.y - item.height / 2,
+              item.width,
+              item.height,
+              item.radius,
+            );
+            break;
+          }
+          case "text": {
+            // eslint-disable-next-line max-depth -- it's okay chill
+            if (textNodeDebug) {
+              context.rect(
+                item.x - item.width / 2,
+                item.y - item.height / 2,
+                item.width,
+                item.height,
+              );
+            }
+            break;
+          }
+          default: {
+          }
+        }
+      }
+      context.fill();
+      if (group.width > 0) {
+        context.stroke();
+      }
+    }
+  }
+}
+
+function paintNodeImageBatch(context: CanvasRenderingContext2D, batch: NodeDrawStyleGroups) {
+  // eslint-disable-next-line guard-for-in
+  for (const base in batch) {
+    for (const group of batch[base].values()) {
+      context.globalAlpha = group.alpha;
+      context.strokeStyle = group.bcolor;
+      context.lineWidth = group.width;
+      context.fillStyle = group.color;
+      const items = group.items;
+      for (let j = 0; j < items.length; j++) {
+        const item = items[j];
+        if (!item.image) {
+          continue;
+        }
+        context.beginPath();
+        switch (item.shape) {
+          case "circle": {
+            context.arc(item.x, item.y, item.radius, 0, 2 * Math.PI);
+            context.closePath();
+            context.save();
+            context.clip();
+            context.drawImage(
+              item.image,
+              item.x - item.radius,
+              item.y - item.radius,
+              item.radius * 2,
+              item.radius * 2,
+            );
+            context.restore();
+            break;
+          }
+          case "square": {
+            context.roundRect(
+              item.x - item.width / 2,
+              item.y - item.height / 2,
+              item.width,
+              item.height,
+              item.radius,
+            );
+            context.closePath();
+            context.save();
+            context.clip();
+            context.drawImage(
+              item.image,
+              item.x - item.width / 2,
+              item.y - item.height / 2,
+              item.width,
+              item.height,
+            );
+            context.restore();
+            break;
+          }
+          default: {
+            continue;
+          }
+        }
+        if (group.width > 0) {
+          context.stroke();
+        }
+      }
+    }
+  }
+}
+
+function paintTextBatch(context: CanvasRenderingContext2D, batch: NodeTextDrawStyleGroups) {
   // eslint-disable-next-line guard-for-in
   for (const font in batch) {
     const fontGroup = batch[font];
     context.font = font;
     // eslint-disable-next-line guard-for-in
-    for (const key in fontGroup) {
-      const group = fontGroup[key];
-      context.globalAlpha = group.alpha;
-      context.textAlign = group.align as CanvasTextAlign;
-      context.fillStyle = group.color;
-      const items = group.items;
-      for (let k = 0; k < items.length; k++) {
-        const item = items[k];
-        context.fillText(item.text, item.x, item.y);
+    for (const base in fontGroup) {
+      for (const group of fontGroup[base].values()) {
+        context.globalAlpha = group.alpha;
+        context.textAlign = group.align as CanvasTextAlign;
+        context.fillStyle = group.color;
+        const items = group.items;
+        for (let k = 0; k < items.length; k++) {
+          const item = items[k];
+          context.fillText(item.text, item.x, item.y);
+        }
       }
     }
   }

@@ -29,8 +29,8 @@ export interface LinkInterface<
   // y arrow
   _ay?: number;
   _distance?: number;
-  _drawKey?: string;
-  _arrowDrawKey?: string;
+  _drawKeyBase?: string;
+  _arrowDrawKeyBase?: string;
   _particleDrawKey?: string;
 }
 
@@ -60,6 +60,8 @@ export type LinkDrawStyleGroup = {
   items: LinkDrawBatch[];
 };
 
+export type LinkDrawStyleGroups = Record<string, Map<number, LinkDrawStyleGroup>>;
+
 export type LinkParticleDrawBatch = {
   x: number;
   y: number;
@@ -87,3 +89,5 @@ export type LinkArrowDrawStyleGroup = {
   color: string;
   items: LinkArrowDrawBatch[];
 };
+
+export type LinkArrowDrawStyleGroups = Record<string, Map<number, LinkArrowDrawStyleGroup>>;
