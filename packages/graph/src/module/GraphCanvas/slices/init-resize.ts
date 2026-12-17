@@ -38,7 +38,10 @@ export function initResize<
     "visibilitychange",
     () => {
       if (document.hidden) {
-        this.highlightAbortController?.abort();
+        if (this._highlightAnimationFrameId != undefined) {
+          cancelAnimationFrame(this._highlightAnimationFrameId);
+          this._highlightAnimationFrameId = undefined;
+        }
         this.highlightedNode = null;
         this.highlightedLink = null;
         this.highlightedNeighbors = null;

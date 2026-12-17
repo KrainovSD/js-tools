@@ -53,115 +53,71 @@ export class GraphCanvas<
   /** initial data */
 
   protected nodes: NodeInterface<NodeData>[];
-
   protected links: LinkInterface<NodeData, LinkData>[];
-
   protected particles: (LinkParticle[] | undefined)[] = [];
-
   protected width: number;
-
   protected height: number;
-
   protected root: HTMLElement;
-
   protected container: HTMLDivElement | undefined | null;
-
   protected area: HTMLCanvasElement | null | undefined;
 
   /** settings */
 
   protected graphSettings: Required<GraphSettingsInterface<NodeData>>;
-
   protected forceSettings: Required<ForceSettingsInterface<NodeData, LinkData>>;
-
   protected highlightSettings: Required<HighlightSettingsInterface>;
-
   protected nodeSettings: GraphNodeSettingsInterface<NodeData, LinkData>;
-
   protected linkSettings: GraphLinkSettingsInterface<NodeData, LinkData>;
-
   protected listeners: ListenersInterface<NodeData, LinkData>;
 
   /** service */
 
   protected context: CanvasRenderingContext2D | null | undefined;
-
   protected simulation: GraphCanvasSimulation<NodeData, LinkData> | undefined;
-
   protected _simulationWorkerFailed = false;
-
   protected areaTransform: ZoomTransform = zoomIdentity;
-
   protected _translateExtent: [[number, number], [number, number]] | undefined;
-
   protected draw: (this: GraphCanvas<NodeData, LinkData>) => void;
-
   protected instantDraw: (this: GraphCanvas<NodeData, LinkData>) => void;
-
   protected eventAbortController: AbortController;
-
   protected resizeObserver: ResizeObserver | undefined;
-
   protected cachedImages: Record<string, HTMLImageElement | undefined> = {};
-
   protected cachedNodeText: (string[] | undefined)[] = [];
-
   protected cachedNodeLabel: (string[] | undefined)[] = [];
-
   protected linkOptionsCache: (Required<LinkOptionsInterface<NodeData, LinkData>> | undefined)[] =
     [];
-
   protected nodeOptionsCache: (Required<NodeOptionsInterface<NodeData, LinkData>> | undefined)[] =
     [];
-
   protected isDragging: boolean = false;
-
   protected highlightedNode: NodeInterface<NodeData> | null = null;
-
   protected highlightedLink: LinkInterface<NodeData, LinkData> | null = null;
-
   protected highlightedNeighbors: Set<string | number> | null = null;
-
+  protected _highlightedNeighborsBuffer: Set<string | number> = new Set<string | number>();
+  protected _pointerAreaPosition: [number, number] = [0, 0];
   protected highlightProgress: number = 1;
-
   protected highlightStart: number | null = null;
-
   protected highlightPositive: boolean = false;
-
-  protected highlightAbortController: AbortController | undefined;
-
+  protected _highlightAnimationFrameId: number | undefined;
+  protected _highlightStartProgress: number = 0;
+  protected _highlightDelta: number = 0;
+  protected _highlightDuration: number = 0;
   protected selectionAbortController: AbortController | undefined;
-
   protected _lastNodeZoomK: number | undefined;
-
   protected _lastLinkZoomK: number | undefined;
-
   protected _zoomAnimating: boolean = false;
-
   protected _zoomAnimationRafId: number | undefined;
-
   protected _debouncedDrawId: NodeJS.Timeout | undefined;
-
   protected _batchesDirty: boolean = true;
-
   protected _nodeIndex: Quadtree<NodeInterface<NodeData>> | undefined;
-
   protected _nodeIndexDirty: boolean = true;
-
   protected _nodeIndexMaxExtent: number = 0;
-
+  protected _nodeIndexPoints: NodeInterface<NodeData>[] = [];
   protected _initialized: boolean = false;
-
   protected _infiniteSimulation: boolean = false;
-
   protected _infiniteSimulationAlpha: number = 0.3;
-
   protected _infiniteSimulationAlphaDecay: number = 1;
-
   protected isSelecting: boolean = false;
-
   protected selectionRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
-
   protected areaRect: DOMRect | undefined;
 
   protected get simulationWorking() {
@@ -550,13 +506,14 @@ export class GraphCanvas<
     }
     this._nodeIndex = undefined;
     this._nodeIndexDirty = true;
+    this._nodeIndexPoints.length = 0;
     if (this.simulation) {
       this.simulation.destroy();
       this.simulation = undefined;
     }
     this._infiniteSimulation = false;
     this.cachedImages = {};
-    this.particles = [];
+    this.particles.length = 0;
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.root.replaceChildren();
@@ -565,8 +522,10 @@ export class GraphCanvas<
     this.container = undefined;
     this.eventAbortController.abort();
     this.eventAbortController = new AbortController();
-    this.highlightAbortController?.abort();
-    this.highlightAbortController = undefined;
+    if (this._highlightAnimationFrameId != undefined) {
+      cancelAnimationFrame(this._highlightAnimationFrameId);
+      this._highlightAnimationFrameId = undefined;
+    }
     this.selectionAbortController?.abort();
     this.selectionAbortController = undefined;
     this.isDragging = false;
@@ -637,26 +596,35 @@ export class GraphCanvas<
   };
 
   protected getPointerAreaPosition = (event: MouseEvent | TouchEvent) => {
+    const position = this._pointerAreaPosition;
     let localX: number;
     let localY: number;
     if ("offsetX" in event) {
       // localX = event.offsetX;
       // localY = event.offsetY;
       const rect = this.areaRect;
-      if (!rect) return [0, 0];
+      if (!rect) {
+        position[0] = 0;
+        position[1] = 0;
+        return position;
+      }
       localX = event.clientX - rect.left;
       localY = event.clientY - rect.top;
     } else {
       const rect = this.areaRect;
-      if (!rect) return [0, 0];
+      if (!rect) {
+        position[0] = 0;
+        position[1] = 0;
+        return position;
+      }
       const clientX = event.touches[0]?.clientX ?? event.changedTouches[0]?.clientX;
       const clientY = event.touches[0]?.clientY ?? event.changedTouches[0]?.clientY;
       localX = clientX - rect.left;
       localY = clientY - rect.top;
     }
-    const px = (localX - this.areaTransform.x) / this.areaTransform.k;
-    const py = (localY - this.areaTransform.y) / this.areaTransform.k;
-    return [px, py];
+    position[0] = (localX - this.areaTransform.x) / this.areaTransform.k;
+    position[1] = (localY - this.areaTransform.y) / this.areaTransform.k;
+    return position;
   };
 
   protected updateSimulation = (precompute: boolean = false) => {
@@ -781,8 +749,15 @@ export class GraphCanvas<
     let positive = true;
     if (node && (this.highlightedNode !== node || !this.highlightPositive)) {
       this.highlightedNode = node;
-      this.highlightedNeighbors = new Set(node.neighbors);
-      this.particles = [];
+      const neighbors = this._highlightedNeighborsBuffer;
+      neighbors.clear();
+      if (node.neighbors) {
+        for (const neighborId of node.neighbors) {
+          neighbors.add(neighborId);
+        }
+      }
+      this.highlightedNeighbors = neighbors;
+      this.particles.length = 0;
       this.highlightedLink = null;
       this.highlightProgress = 0;
       this.highlightStart = performance.now();
@@ -791,8 +766,12 @@ export class GraphCanvas<
       const { sourceId, targetId } = extractLinkPointIds(link);
       this.highlightProgress = 0;
       this.highlightedLink = link;
-      this.highlightedNeighbors = new Set([sourceId, targetId]);
-      this.particles = [];
+      const neighbors = this._highlightedNeighborsBuffer;
+      neighbors.clear();
+      neighbors.add(sourceId);
+      neighbors.add(targetId);
+      this.highlightedNeighbors = neighbors;
+      this.particles.length = 0;
       this.highlightedNode = null;
       this.highlightStart = performance.now();
       this._batchesDirty = true;
@@ -801,41 +780,37 @@ export class GraphCanvas<
     } else {
       return;
     }
-    if (this.highlightAbortController) {
-      this.highlightAbortController.abort();
-    }
-    const controller = new AbortController();
     this.highlightPositive = positive;
-    this.highlightAbortController = controller;
-    const startTime = performance.now();
-    const startProgress = this.highlightProgress;
+    this.highlightStart = performance.now();
+    this._highlightStartProgress = this.highlightProgress;
     const targetProgress = positive ? 1 : 0;
-    const delta = targetProgress - startProgress;
-    const duration = baseDuration * Math.abs(delta);
+    this._highlightDelta = targetProgress - this.highlightProgress;
+    this._highlightDuration = baseDuration * Math.abs(this._highlightDelta);
+    if (this._highlightAnimationFrameId != undefined) {
+      return;
+    }
+    this._highlightAnimationFrameId = requestAnimationFrame(this.animateHighlightFrame);
+  };
 
-    const animate = () => {
-      if (controller.signal.aborted) return;
-      const elapsed = performance.now() - startTime;
-      const t = duration === 0 ? 1 : Math.min(elapsed / duration, 1);
-      const current = startProgress + delta * t;
-      const eased =
-        current < 0.5 ? 4 * current * current * current : 1 - (-2 * current + 2) ** 3 / 2;
-      this.highlightProgress = eased;
-
-      if (t < 1 || (positive && this.linkSettings.particles)) {
-        requestAnimationFrame(animate);
-        this.draw();
-      } else if (positive) {
-      } else {
-        this.highlightedNode = null;
-        this.highlightedLink = null;
-        this.highlightedNeighbors = null;
-        this.highlightStart = null;
-        this.particles = [];
-        this.tick();
-      }
-    };
-    requestAnimationFrame(animate);
+  protected animateHighlightFrame = () => {
+    this._highlightAnimationFrameId = undefined;
+    const elapsed = performance.now() - (this.highlightStart ?? 0);
+    const t = this._highlightDuration === 0 ? 1 : Math.min(elapsed / this._highlightDuration, 1);
+    const current = this._highlightStartProgress + this._highlightDelta * t;
+    const eased = current < 0.5 ? 4 * current * current * current : 1 - (-2 * current + 2) ** 3 / 2;
+    this.highlightProgress = eased;
+    if (t < 1 || (this.highlightPositive && this.linkSettings.particles)) {
+      this._highlightAnimationFrameId = requestAnimationFrame(this.animateHighlightFrame);
+      this.draw();
+    } else if (this.highlightPositive) {
+    } else {
+      this.highlightedNode = null;
+      this.highlightedLink = null;
+      this.highlightedNeighbors = null;
+      this.highlightStart = null;
+      this.particles.length = 0;
+      this.tick();
+    }
   };
 
   protected animateZoom = (

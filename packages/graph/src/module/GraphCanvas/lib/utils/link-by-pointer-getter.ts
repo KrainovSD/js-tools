@@ -1,27 +1,16 @@
 import { isObject } from "@krainovsd/js-helpers";
 import type { LinkInterface } from "../../types";
 
-export type LinkByPointerGetterOptions<
-  NodeData extends Record<string, unknown>,
-  LinkData extends Record<string, unknown>,
-> = {
-  pointerX: number;
-  pointerY: number;
-  links: LinkInterface<NodeData, LinkData>[];
-  linkHoverExtraZone: number;
-  curve: boolean;
-};
-
 export function linkByPointerGetter<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
->({
-  pointerX,
-  pointerY,
-  links,
-  linkHoverExtraZone,
-  curve,
-}: LinkByPointerGetterOptions<NodeData, LinkData>): LinkInterface<NodeData, LinkData> | undefined {
+>(
+  pointerX: number,
+  pointerY: number,
+  links: LinkInterface<NodeData, LinkData>[],
+  linkHoverExtraZone: number,
+  curve: boolean,
+): LinkInterface<NodeData, LinkData> | undefined {
   for (let i = links.length - 1; i >= 0; i--) {
     const link = links[i];
     if (

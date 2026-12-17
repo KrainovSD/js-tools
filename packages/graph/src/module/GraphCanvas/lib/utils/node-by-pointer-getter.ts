@@ -2,21 +2,13 @@ import type { Quadtree } from "d3-quadtree";
 import type { NodeInterface } from "../../types";
 import { isOverlapsNode } from "./is-overlaps-node";
 
-export type NodeByPointerGetterOptions<NodeData extends Record<string, unknown>> = {
-  pointerX: number;
-  pointerY: number;
-  nodes: NodeInterface<NodeData>[];
-  quadtree?: Quadtree<NodeInterface<NodeData>>;
-  maxExtent?: number;
-};
-
-export function nodeByPointerGetter<NodeData extends Record<string, unknown>>({
-  pointerX,
-  pointerY,
-  nodes,
-  quadtree,
-  maxExtent,
-}: NodeByPointerGetterOptions<NodeData>): NodeInterface<NodeData> | undefined {
+export function nodeByPointerGetter<NodeData extends Record<string, unknown>>(
+  pointerX: number,
+  pointerY: number,
+  nodes: NodeInterface<NodeData>[],
+  quadtree?: Quadtree<NodeInterface<NodeData>>,
+  maxExtent?: number,
+): NodeInterface<NodeData> | undefined {
   if (quadtree && maxExtent != undefined) {
     let best: NodeInterface<NodeData> | undefined;
     let bestIndex = -1;

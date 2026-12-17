@@ -45,13 +45,13 @@ export function initPointer<
       (checkHighlightLink && !(currentNode && highlightNode)) ||
       (hasHoverListener && !currentNode && (!checkHighlightNode || !checkHighlightLink));
     if (needLink) {
-      currentLink = linkByPointerGetter({
+      currentLink = linkByPointerGetter(
         pointerX,
         pointerY,
-        linkHoverExtraZone: this.highlightSettings.linkHoverExtraZone,
-        links: this.links,
-        curve: this.linkSettings.curve,
-      });
+        this.links,
+        this.highlightSettings.linkHoverExtraZone,
+        this.linkSettings.curve,
+      );
       if (currentLink?.highlight != undefined) highlightLink = currentLink?.highlight;
     }
     if (currentNode && highlightNode) {
@@ -78,20 +78,15 @@ export function initPointer<
     )
       return;
     const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-    const currentNode = nodeByPointerGetterOriginal({
-      pointerX,
-      pointerY,
-      nodes: this.nodes,
-    });
+    const currentNode = nodeByPointerGetterOriginal(pointerX, pointerY, this.nodes);
     if (!currentNode) {
-      const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-      const currentLink = linkByPointerGetter({
+      const currentLink = linkByPointerGetter(
         pointerX,
         pointerY,
-        linkHoverExtraZone: this.highlightSettings.linkHoverExtraZone,
-        links: this.links,
-        curve: this.linkSettings.curve,
-      });
+        this.links,
+        this.highlightSettings.linkHoverExtraZone,
+        this.linkSettings.curve,
+      );
       return void this.listeners.onWheelClick.call(this, event, undefined, currentLink);
     }
     return void this.listeners.onWheelClick.call(this, event, currentNode, undefined);
@@ -99,20 +94,15 @@ export function initPointer<
   function onRightClick(this: GraphCanvas<NodeData, LinkData>, event: MouseEvent) {
     if (!this.listeners.onContextMenu) return;
     const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-    const currentNode = nodeByPointerGetterOriginal({
-      pointerX,
-      pointerY,
-      nodes: this.nodes,
-    });
+    const currentNode = nodeByPointerGetterOriginal(pointerX, pointerY, this.nodes);
     if (!currentNode) {
-      const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-      const currentLink = linkByPointerGetter({
+      const currentLink = linkByPointerGetter(
         pointerX,
         pointerY,
-        linkHoverExtraZone: this.highlightSettings.linkHoverExtraZone,
-        links: this.links,
-        curve: this.linkSettings.curve,
-      });
+        this.links,
+        this.highlightSettings.linkHoverExtraZone,
+        this.linkSettings.curve,
+      );
       return void this.listeners.onContextMenu.call(this, event, undefined, currentLink);
     }
     return void this.listeners.onContextMenu.call(this, event, currentNode, undefined);
@@ -121,20 +111,15 @@ export function initPointer<
     if (!this.listeners.onDoubleClick) return;
 
     const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-    const currentNode = nodeByPointerGetterOriginal({
-      pointerX,
-      pointerY,
-      nodes: this.nodes,
-    });
+    const currentNode = nodeByPointerGetterOriginal(pointerX, pointerY, this.nodes);
     if (!currentNode) {
-      const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-      const currentLink = linkByPointerGetter({
+      const currentLink = linkByPointerGetter(
         pointerX,
         pointerY,
-        linkHoverExtraZone: this.highlightSettings.linkHoverExtraZone,
-        links: this.links,
-        curve: this.linkSettings.curve,
-      });
+        this.links,
+        this.highlightSettings.linkHoverExtraZone,
+        this.linkSettings.curve,
+      );
       return void this.listeners.onDoubleClick.call(this, event, undefined, currentLink);
     }
     return void this.listeners.onDoubleClick.call(this, event, currentNode, undefined);
@@ -143,20 +128,15 @@ export function initPointer<
     if (this.isDragging || !this.listeners.onClick || ("button" in event && event.button !== 0))
       return;
     const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-    const currentNode = nodeByPointerGetterOriginal({
-      pointerX,
-      pointerY,
-      nodes: this.nodes,
-    });
+    const currentNode = nodeByPointerGetterOriginal(pointerX, pointerY, this.nodes);
     if (!currentNode) {
-      const [pointerX, pointerY] = this.getPointerAreaPosition(event);
-      const currentLink = linkByPointerGetter({
+      const currentLink = linkByPointerGetter(
         pointerX,
         pointerY,
-        linkHoverExtraZone: this.highlightSettings.linkHoverExtraZone,
-        links: this.links,
-        curve: this.linkSettings.curve,
-      });
+        this.links,
+        this.highlightSettings.linkHoverExtraZone,
+        this.linkSettings.curve,
+      );
       return void this.listeners.onClick.call(this, event, undefined, currentLink);
     }
     return void this.listeners.onClick.call(this, event, currentNode, undefined);
@@ -219,7 +199,7 @@ function nodeByPointer<
     this.simulationWorking ||
     this.isDragging
   ) {
-    return nodeByPointerGetterOriginal({ pointerX, pointerY, nodes });
+    return nodeByPointerGetterOriginal(pointerX, pointerY, nodes);
   }
   if (this._nodeIndexDirty || !this._nodeIndex) {
     buildNodeIndex.call<
@@ -228,13 +208,21 @@ function nodeByPointer<
       ReturnType<typeof buildNodeIndex>
     >(this);
   }
-  return nodeByPointerGetterOriginal({
+  return nodeByPointerGetterOriginal(
     pointerX,
     pointerY,
     nodes,
-    quadtree: this._nodeIndex,
-    maxExtent: this._nodeIndexMaxExtent,
-  });
+    this._nodeIndex,
+    this._nodeIndexMaxExtent,
+  );
+}
+
+function nodeIndexX<NodeData extends Record<string, unknown>>(node: NodeInterface<NodeData>) {
+  return node.x ?? 0;
+}
+
+function nodeIndexY<NodeData extends Record<string, unknown>>(node: NodeInterface<NodeData>) {
+  return node.y ?? 0;
 }
 
 function buildNodeIndex<
@@ -247,7 +235,8 @@ function buildNodeIndex<
     this.highlightSettings.highlightByNodeForNodeSizingAdditionalCoefficient,
   );
   let maxExtent = 0;
-  const points: NodeInterface<NodeData>[] = [];
+  const points = this._nodeIndexPoints;
+  points.length = 0;
   for (let i = 0; i < this.nodes.length; i++) {
     const node = this.nodes[i];
     if (node.x == undefined || node.y == undefined) continue;
@@ -264,8 +253,8 @@ function buildNodeIndex<
   }
   this._nodeIndexMaxExtent = maxExtent;
   this._nodeIndex = d3Quadtree<NodeInterface<NodeData>>()
-    .x((node) => node.x ?? 0)
-    .y((node) => node.y ?? 0)
+    .x(nodeIndexX)
+    .y(nodeIndexY)
     .addAll(points);
   this._nodeIndexDirty = false;
 }
