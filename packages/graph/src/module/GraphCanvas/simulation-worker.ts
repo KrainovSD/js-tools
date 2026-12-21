@@ -7,13 +7,6 @@ import type {
   WorkerSimulationMessage,
 } from "./lib/simulation/simulations.model";
 
-type WorkerScope = {
-  postMessage(message: unknown, options?: { transfer?: Transferable[] }): void;
-  onmessage: ((this: WorkerScope, event: MessageEvent<SimulationMessage>) => void) | null;
-};
-
-const scope = self as unknown as WorkerScope;
-
 type WorkerNode = {
   index: number;
   x: number;
@@ -30,6 +23,8 @@ type WorkerLink = {
   target: number | WorkerNode;
 };
 
+const BUFFER_WAIT_TIMEOUT_MS = 250;
+
 let simulation: Simulation<WorkerNode, WorkerLink> | undefined;
 
 let linkForce: ForceLink<WorkerNode, WorkerLink> | undefined;
@@ -38,42 +33,88 @@ let workerNodes: WorkerNode[] = [];
 
 let spareBuffer: Float64Array | undefined;
 
+let bufferWait: ((buffer: Float64Array) => void) | undefined;
+
 let generation = 0;
 
-const scheduler = new SimulationScheduler(60, runTick);
+let emitPending = false;
 
-function runTick() {
-  if (!simulation) return;
+let deferredEmit:
+  | { type: "tick" | "end" | "precomputed"; tickMs?: number; gen: number }
+  | undefined;
+
+const scheduler = new SimulationScheduler(60, () => void runTick());
+
+async function runTick() {
+  if (!simulation) {
+    return;
+  }
   try {
     const tickStart = performance.now();
     simulation.tick();
     const tickMs = performance.now() - tickStart;
-    emitPositions("tick", tickMs);
+    await emitPositions("tick", generation, tickMs);
     if (simulation.alpha() < simulation.alphaMin()) {
-      emitPositions("end");
-      return;
+      await emitPositions("end", generation);
     }
-    scheduler.scheduleTick();
   } catch (error) {
     scheduler.stopTicker();
-    scope.postMessage({ type: "error", message: String(error) } satisfies WorkerSimulationMessage);
+    scheduler.resetTicker();
+    self.postMessage({ type: "error", message: String(error) } satisfies WorkerSimulationMessage);
   }
 }
 
-function takeBuffer(nodeCount: number): Float64Array {
-  if (spareBuffer && spareBuffer.length === nodeCount * 2) {
-    const buffer = spareBuffer;
-    spareBuffer = undefined;
-    return buffer;
-  }
-  return new Float64Array(nodeCount * 2);
+function currentAlpha(): number {
+  return simulation?.alpha() ?? 1;
 }
 
-scope.onmessage = (event: MessageEvent<SimulationMessage>) => {
+function currentAlphaMin(): number {
+  return simulation?.alphaMin() ?? 0;
+}
+
+function takeBuffer(nodeCount: number): Promise<Float64Array> {
+  if (spareBuffer) {
+    return Promise.resolve(resolveBuffer(null, nodeCount * 2));
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      bufferWait = undefined;
+      resolve(resolveBuffer(null, workerNodes.length * 2));
+    }, BUFFER_WAIT_TIMEOUT_MS);
+    bufferWait = (buffer: Float64Array) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      bufferWait = undefined;
+      resolve(resolveBuffer(buffer, workerNodes.length * 2));
+    };
+  });
+}
+
+function resolveBuffer(outer: Float64Array | null, cap: number): Float64Array {
+  if (!outer || outer.length !== cap) {
+    if (spareBuffer && spareBuffer.length === cap) {
+      outer = spareBuffer;
+      spareBuffer = undefined;
+    } else {
+      outer = new Float64Array(cap);
+    }
+  }
+  return outer;
+}
+
+self.onmessage = (event: MessageEvent<SimulationMessage>) => {
   try {
     handleMessage(event.data);
   } catch (error) {
-    scope.postMessage({ type: "error", message: String(error) } satisfies WorkerSimulationMessage);
+    self.postMessage({ type: "error", message: String(error) } satisfies WorkerSimulationMessage);
   }
 };
 
@@ -82,7 +123,11 @@ function handleMessage(message: SimulationMessage) {
     generation = message.generation;
     scheduler.maxFps = message.maxFps;
     scheduler.stopTicker();
+    scheduler.resetTicker();
     const nodeCount = message.xy.length / 4;
+    if (!spareBuffer || spareBuffer.length !== nodeCount * 2) {
+      spareBuffer = new Float64Array(nodeCount * 2);
+    }
     workerNodes = new Array(nodeCount);
     for (let i = 0; i < nodeCount; i++) {
       const rawFx = message.xy[i * 4 + 2];
@@ -115,7 +160,7 @@ function handleMessage(message: SimulationMessage) {
       .alphaTarget(message.alphaTarget)
       .stop();
     applyForceConfig(simulation, message.config, linkForce);
-    scope.postMessage({ type: "ready" } satisfies WorkerSimulationMessage);
+    self.postMessage({ type: "ready" } satisfies WorkerSimulationMessage);
     return;
   }
   if (!simulation) {
@@ -148,6 +193,7 @@ function handleMessage(message: SimulationMessage) {
     }
     case "stop": {
       scheduler.stopTicker();
+      scheduler.resetTicker();
       break;
     }
     case "pin": {
@@ -167,7 +213,14 @@ function handleMessage(message: SimulationMessage) {
       break;
     }
     case "return": {
-      spareBuffer = message.xy;
+      const buffer = message.xy;
+      if (bufferWait) {
+        bufferWait(buffer);
+        break;
+      }
+      if (buffer.length === workerNodes.length * 2) {
+        spareBuffer = buffer;
+      }
       break;
     }
     case "precompute": {
@@ -176,9 +229,9 @@ function handleMessage(message: SimulationMessage) {
       while (performance.now() - startTime < message.maxTimeMs && ticks < message.maxTicks) {
         simulation.tick(1);
         ticks++;
-        if (simulation.alpha() <= simulation.alphaMin()) break;
+        if (currentAlpha() <= currentAlphaMin()) break;
       }
-      emitPositions("precomputed");
+      void emitPositions("precomputed", generation);
       break;
     }
     default: {
@@ -187,21 +240,55 @@ function handleMessage(message: SimulationMessage) {
   }
 }
 
-function emitPositions(type: "tick" | "end" | "precomputed", tickMs?: number) {
+async function emitPositions(type: "tick" | "end" | "precomputed", gen: number, tickMs?: number) {
   if (!simulation) {
     return;
   }
-  const buffer = takeBuffer(workerNodes.length);
-  for (let i = 0; i < workerNodes.length; i++) {
-    buffer[i * 2] = workerNodes[i].x;
-    buffer[i * 2 + 1] = workerNodes[i].y;
+  scheduler.stopTicker();
+  if (emitPending) {
+    deferredEmit = { type, tickMs, gen };
+    return;
+  }
+  emitPending = true;
+  try {
+    await sendState(type, gen, tickMs);
+  } finally {
+    emitPending = false;
+    if (deferredEmit) {
+      const deferred = deferredEmit;
+      deferredEmit = undefined;
+      await emitPositions(deferred.type, deferred.gen, deferred.tickMs);
+    }
+  }
+}
+
+async function sendState(type: "tick" | "end" | "precomputed", gen: number, tickMs?: number) {
+  if (!simulation) {
+    return;
+  }
+  const nodeCount = workerNodes.length;
+  const buffer = await takeBuffer(nodeCount);
+  if (gen !== generation) {
+    if (buffer.length === workerNodes.length * 2) {
+      spareBuffer = buffer;
+    }
+    return;
+  }
+  for (let i = 0; i < nodeCount; i++) {
+    const node = workerNodes[i];
+    if (!node) continue;
+    buffer[i * 2] = node.x;
+    buffer[i * 2 + 1] = node.y;
   }
   const message: WorkerSimulationMessage = {
     type,
     generation,
     xy: buffer,
-    alpha: simulation.alpha(),
+    alpha: currentAlpha(),
     tickMs,
   };
-  scope.postMessage(message, { transfer: [buffer.buffer] });
+  self.postMessage(message, { transfer: [buffer.buffer] });
+  if (type == "tick") {
+    scheduler.startTicker();
+  }
 }

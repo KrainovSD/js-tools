@@ -11,6 +11,7 @@ export default [
       ".turbo/",
       "dist/",
       "storybook-static/",
+      "bench/",
     ],
   },
   {

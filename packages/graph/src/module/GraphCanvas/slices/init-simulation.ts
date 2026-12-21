@@ -49,6 +49,7 @@ export function initSimulation<
       >(this);
       this.restart(1);
     };
+    this._simulationFactory = this.forceSettings.simulationWorkerFactory ?? undefined;
     this.simulation = createSimulation({
       workerFactory: this._simulationWorkerFailed
         ? undefined

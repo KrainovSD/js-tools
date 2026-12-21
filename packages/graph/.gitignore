@@ -4,3 +4,5 @@
 /coverage
 /lib
 .npmrc
+/bench
+/src/app/wasm/engine.wasm

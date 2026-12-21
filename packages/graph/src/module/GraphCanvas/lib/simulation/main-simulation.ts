@@ -103,7 +103,7 @@ export class MainSimulation<
     for (const callback of this.callbacks.tick) {
       callback(tickMs);
     }
-    if (this.simulation.alpha() < this.simulation.alphaMin()) {
+    if (this.alpha() < this.alphaMin()) {
       for (const callback of this.callbacks.end) {
         callback();
       }
@@ -133,9 +133,9 @@ export class MainSimulation<
     while (performance.now() - startTime < maxTimeMs && ticks < maxTicks) {
       this.simulation.tick();
       ticks++;
-      if (this.simulation.alpha() <= this.simulation.alphaMin()) break;
+      if (this.alpha() <= this.alphaMin()) break;
     }
-    return Promise.resolve(this.simulation.alpha());
+    return Promise.resolve(this.alpha());
   }
 
   pin(node: NodeInterface<NodeData>, x: number, y: number) {

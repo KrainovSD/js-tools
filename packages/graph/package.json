@@ -40,6 +40,7 @@
     "build-singleton": "npm run clear && rollup  --config rollup-singleton.config.ts --configPlugin @rollup/plugin-typescript --no-stdin --environment BUILD:production,NODE_ENV:production",
     "build:js": "rollup  --config rollup.config.ts --configPlugin @rollup/plugin-typescript --no-stdin --environment BUILD:production,NODE_ENV:production",
     "build:types": "tspc -p tsconfig.build.json",
+    "build:test-wasm": "clang --target=wasm32 -O3 -ffp-contract=off -fno-fast-math -nostdlib -Wl,--no-entry -Wl,--import-memory src/app/wasm/engine.c -o src/app/wasm/engine.wasm",
     "lint": "eslint . -c ./eslint.config.js --color --max-warnings 0",
     "lint-check": "eslint --debug eslint.config.js",
     "format": "prettier --write 'src/**/*.{js,ts,tsx,scss,css,json}'",

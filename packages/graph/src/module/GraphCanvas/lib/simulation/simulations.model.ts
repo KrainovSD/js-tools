@@ -39,6 +39,7 @@ export interface GraphSimulation<
   alphaTarget(value: number): this;
   restart(): this;
   stop(): this;
+  onFramePainted?(): void;
   on<T extends SimulationEventType>(type: T, callback: SimulationEventCallback<T>): this;
   precompute(maxTicks: number, maxTimeMs: number): Promise<number>;
   pin(node: NodeInterface<NodeData>, x: number, y: number): void;

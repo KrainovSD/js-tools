@@ -2,7 +2,6 @@ import { presets } from "@krainovsd/presets/rollup";
 import { defineConfig } from "rollup";
 
 const DEV = process.env.NODE_ENV === "development";
-
 export default defineConfig([
   presets.configs.library({
     input: {

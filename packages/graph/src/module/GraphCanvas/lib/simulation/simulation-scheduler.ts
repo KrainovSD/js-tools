@@ -1,10 +1,8 @@
 export class SimulationScheduler {
   maxFps: number = 60;
-
   private tickTimer: NodeJS.Timeout | undefined;
-
-  private nextTickTime = 0;
-
+  private nextTickTime = performance.now();
+  private running = false;
   private run: () => void;
 
   constructor(maxFps: number, run: () => void) {
@@ -12,16 +10,20 @@ export class SimulationScheduler {
     this.run = run;
   }
 
+  resetTicker = () => {
+    this.nextTickTime = performance.now();
+  };
+
   stopTicker = () => {
+    this.running = false;
     if (this.tickTimer != undefined) {
       clearTimeout(this.tickTimer);
       this.tickTimer = undefined;
     }
-    this.nextTickTime = 0;
   };
 
   scheduleTick = () => {
-    if (this.tickTimer != undefined) {
+    if (this.tickTimer != undefined || !this.running) {
       return;
     }
     const interval = 1000 / this.maxFps;
@@ -36,7 +38,7 @@ export class SimulationScheduler {
 
   startTicker = () => {
     this.stopTicker();
-    this.nextTickTime = performance.now();
+    this.running = true;
     this.scheduleTick();
   };
 }

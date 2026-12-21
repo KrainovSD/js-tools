@@ -69,6 +69,38 @@
   );
 
   const rootRef = useTemplateRef("root");
+
+  type WorkerSimulationMode = "off" | "d3" | "wasm";
+
+  const workerSimulationMode = ref<WorkerSimulationMode>("off");
+
+  function makeSimulationWorkerFactory(mode: WorkerSimulationMode): (() => Worker) | undefined {
+    if (mode === "d3") {
+      return () =>
+        new Worker(new URL("../module/GraphCanvas/simulation-worker", import.meta.url), {
+          type: "module",
+        });
+    }
+    if (mode === "wasm") {
+      return () =>
+        new Worker(new URL("./wasm/wasm-simulation-worker", import.meta.url), {
+          type: "module",
+        });
+    }
+    return undefined;
+  }
+
+  const simulationWorker = computed({
+    get: () => workerSimulationMode.value,
+    set: (mode: WorkerSimulationMode) => {
+      workerSimulationMode.value = mode;
+      forceSettings.value = {
+        ...forceSettings.value,
+        simulationWorkerFactory: makeSimulationWorkerFactory(mode),
+      };
+    },
+  });
+
   const graphRef = useTemplateRef<InstanceType<typeof Graph>>("graph");
   const graphController = computed<GraphCanvas<NodeData, LinkData> | undefined>(
     () => graphRef.value?.graphController as GraphCanvas<NodeData, LinkData> | undefined,
@@ -82,6 +114,7 @@
   });
 
   function clearSettings() {
+    workerSimulationMode.value = "off";
     forceSettings.value = DEFAULT_SETTINGS.forceSettings;
     highlightSettings.value = DEFAULT_SETTINGS.highlightSettings;
     nodeSettings.value = DEFAULT_SETTINGS.nodeSettings;
@@ -144,7 +177,7 @@
         @cancel="clearSettings"
       />
       <Info :mount-root="rootRef" :selected-node="selectedNode" />
-      <ToolPanel :graph-controller="graphController" />
+      <ToolPanel v-model:worker-simulation="simulationWorker" :graph-controller="graphController" />
     </div>
   </VThemeProvider>
 </template>

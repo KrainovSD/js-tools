@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { VNodeIndexOutlined, VThunderboltOutlined } from "@krainovsd/vue-icons";
   import { ref, watch } from "vue";
   import type { GraphCanvas } from "@/module/GraphCanvas";
   import type { LinkData, NodeData } from "../types";
@@ -7,7 +8,13 @@
     graphController: GraphCanvas<NodeData, LinkData> | undefined;
   };
 
+  type WorkerSimulationMode = "off" | "d3" | "wasm";
+
   const props = defineProps<Props>();
+
+  const workerSimulation = defineModel<WorkerSimulationMode>("workerSimulation", {
+    default: "off",
+  });
 
   const isSimulationInfinite = ref(false);
 
@@ -42,6 +49,10 @@
       isSimulationInfinite.value = true;
     }
   }
+
+  function onToggleWorkerSimulation(mode: Exclude<WorkerSimulationMode, "off">) {
+    workerSimulation.value = workerSimulation.value === mode ? "off" : mode;
+  }
 </script>
 
 <template>
@@ -73,6 +84,24 @@
       >
         <path d="M5.5 3.2v9.6l7.5-4.8-7.5-4.8z" fill="currentColor" />
       </svg>
+    </button>
+    <button
+      :class="[$style.button, { [$style.active]: workerSimulation === 'd3' }]"
+      :title="workerSimulation === 'd3' ? 'turn off worker d3-force' : 'turn on worker d3-force'"
+      @mousedown.stop
+      @wheel.stop
+      @click="onToggleWorkerSimulation('d3')"
+    >
+      <VNodeIndexOutlined :size="16" />
+    </button>
+    <button
+      :class="[$style.button, { [$style.active]: workerSimulation === 'wasm' }]"
+      :title="workerSimulation === 'wasm' ? 'turn off worker wasm' : 'turn on worker wasm'"
+      @mousedown.stop
+      @wheel.stop
+      @click="onToggleWorkerSimulation('wasm')"
+    >
+      <VThunderboltOutlined :size="16" />
     </button>
     <button
       :class="$style.button"

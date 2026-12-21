@@ -66,6 +66,7 @@
   const forceSettingsDiff = computed(() =>
     getRootDiff(forceSettings.value, DEFAULT_SETTINGS.forceSettings),
   );
+
   const highlightSettingsDiff = computed(() =>
     getRootDiff(highlightSettings.value, DEFAULT_SETTINGS.highlightSettings),
   );
@@ -85,19 +86,6 @@
   function updateSettings(name: keyof GraphSettings, key: string, value: unknown) {
     switch (name) {
       case "forceSettings": {
-        if (key === "simulationWorkerFactory") {
-          forceSettings.value = {
-            ...forceSettings.value,
-            simulationWorkerFactory: value
-              ? () =>
-                  new Worker(
-                    new URL("../../module/GraphCanvas/simulation-worker", import.meta.url),
-                    { type: "module" },
-                  )
-              : undefined,
-          };
-          break;
-        }
         forceSettings.value = { ...forceSettings.value, [key]: value };
         break;
       }

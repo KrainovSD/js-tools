@@ -42,6 +42,8 @@ export class WorkerSimulation<
 
   private precomputeResolve: ((alpha: number) => void) | undefined;
 
+  private heldBuffer: Float64Array | undefined;
+
   private generation = 0;
 
   private inited = false;
@@ -64,6 +66,7 @@ export class WorkerSimulation<
       return;
     }
     this.terminated = true;
+    this.heldBuffer = undefined;
     try {
       this.worker.terminate();
     } catch (error) {
@@ -101,7 +104,7 @@ export class WorkerSimulation<
         }
         this.applyPositions(message.xy);
         this.alphaValue = message.alpha;
-        this.returnBuffer(message.xy);
+        this.heldBuffer = message.xy;
         if (this.callbacks.tick) {
           for (const callback of this.callbacks.tick) callback(message.tickMs ?? 0);
         }
@@ -114,7 +117,7 @@ export class WorkerSimulation<
         }
         this.applyPositions(message.xy);
         this.alphaValue = message.alpha;
-        this.returnBuffer(message.xy);
+        this.heldBuffer = message.xy;
         if (this.callbacks.end) {
           for (const callback of this.callbacks.end) callback();
         }
@@ -127,7 +130,7 @@ export class WorkerSimulation<
         }
         this.applyPositions(message.xy);
         this.alphaValue = message.alpha;
-        this.returnBuffer(message.xy);
+        this.heldBuffer = message.xy;
         const resolve = this.precomputeResolve;
         this.precomputeResolve = undefined;
         resolve?.(message.alpha);
@@ -142,6 +145,15 @@ export class WorkerSimulation<
         break;
       }
     }
+  }
+
+  onFramePainted(): void {
+    const buffer = this.heldBuffer;
+    if (!buffer) {
+      return;
+    }
+    this.heldBuffer = undefined;
+    this.returnBuffer(buffer);
   }
 
   private returnBuffer(xy: Float64Array) {
@@ -245,6 +257,7 @@ export class WorkerSimulation<
       return;
     }
     this.terminated = true;
+    this.heldBuffer = undefined;
     const resolve = this.precomputeResolve;
     this.precomputeResolve = undefined;
     resolve?.(this.alphaValue);

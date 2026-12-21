@@ -75,6 +75,7 @@ export class GraphCanvas<
   protected context: CanvasRenderingContext2D | null | undefined;
   protected simulation: GraphCanvasSimulation<NodeData, LinkData> | undefined;
   protected _simulationWorkerFailed = false;
+  protected _simulationFactory: (() => Worker) | undefined;
   protected areaTransform: ZoomTransform = zoomIdentity;
   protected _translateExtent: [[number, number], [number, number]] | undefined;
   protected draw: (this: GraphCanvas<NodeData, LinkData>) => void;
@@ -587,11 +588,13 @@ export class GraphCanvas<
           this._debouncedDrawId = undefined;
           lastDraw = performance.now();
           draw();
+          this.simulation?.onFramePainted?.();
         }, frameInterval - elapsed);
         return;
       }
       lastDraw = performance.now();
       draw();
+      this.simulation?.onFramePainted?.();
     };
   };
 
@@ -628,9 +631,13 @@ export class GraphCanvas<
   };
 
   protected updateSimulation = (precompute: boolean = false) => {
-    if (!this.simulation) return;
-    const workerMode = !!this.forceSettings.simulationWorkerFactory;
-    if (workerMode !== this.simulation.isWorker) {
+    if (!this.simulation) {
+      return;
+    }
+    const simulationFactory = this.forceSettings.simulationWorkerFactory ?? undefined;
+    if (simulationFactory !== this._simulationFactory) {
+      this._simulationWorkerFailed = false;
+      this._simulationFactory = simulationFactory;
       this.simulation.destroy();
       this.simulation = undefined;
       initSimulation.call<
