@@ -58,45 +58,6 @@ export function resolveForceConfig<
   };
 }
 
-export function buildLinkPairs<NodeData extends Record<string, unknown>>(
-  nodes: NodeInterface<NodeData>[],
-  links: LinkInterface<NodeData, Record<string, unknown>>[],
-  idGetter: NodeIterationPropsNoThisInterface<NodeData, string | number>,
-): Uint32Array {
-  const idByNode = new Map<NodeInterface<NodeData>, string | number>();
-  const nodeIndexById = new Map<string | number, number>();
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    if (!node) {
-      continue;
-    }
-    const id = idGetter(node, i, nodes);
-    idByNode.set(node, id);
-    nodeIndexById.set(id, i);
-  }
-  const pairs = new Uint32Array(links.length * 2);
-  for (let i = 0; i < links.length; i++) {
-    const link = links[i];
-    if (!link) {
-      continue;
-    }
-    const sourceId =
-      typeof link.source === "object" ? idByNode.get(link.source) : (link.source ?? undefined);
-    const targetId =
-      typeof link.target === "object" ? idByNode.get(link.target) : (link.target ?? undefined);
-    const sourceIndex = sourceId == undefined ? undefined : nodeIndexById.get(sourceId);
-    const targetIndex = targetId == undefined ? undefined : nodeIndexById.get(targetId);
-    if (sourceIndex == undefined || targetIndex == undefined) {
-      throw new Error(
-        `node not found: ${sourceIndex == undefined ? String(sourceId) : String(targetId)}`,
-      );
-    }
-    pairs[i * 2] = sourceIndex;
-    pairs[i * 2 + 1] = targetIndex;
-  }
-  return pairs;
-}
-
 export function applyForceConfig<
   NodeDatum extends SimulationNodeDatum,
   LinkDatum extends SimulationLinkDatum<NodeDatum>,

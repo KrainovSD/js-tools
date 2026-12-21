@@ -1,6 +1,4 @@
-import { parseColorToBytes } from "./color-bytes";
-import { fadeRgbToBytes } from "./fade-rgb";
-import { rgbAnimationByProgressBytes } from "./rgb-animation-by-progress";
+import { fadeRgbToBytes, parseColorToBytes, rgbAnimationByProgressBytes } from "./colors";
 
 export const RGB_ANIMATION_STEPS = 64;
 
@@ -27,20 +25,25 @@ export function createRgbStringCache(): RgbStringCache {
 
   function getParsedColor(color: string): Uint8Array | undefined {
     const cached = parsedColors.get(color);
-    if (cached) return cached;
-
+    if (cached) {
+      return cached;
+    }
     const bytes = new Uint8Array(4);
-    if (!parseColorToBytes(color, bytes, 0)) return undefined;
-
-    if (parsedColors.size >= CACHE_MAX_ENTRIES) parsedColors.clear();
+    if (!parseColorToBytes(color, bytes, 0)) {
+      return undefined;
+    }
+    if (parsedColors.size >= CACHE_MAX_ENTRIES) {
+      parsedColors.clear();
+    }
     parsedColors.set(color, bytes);
     return bytes;
   }
 
   function buildSteps(fromColor: string, toBytes: Uint8Array): string[] {
     const fromBytes = getParsedColor(fromColor);
-    if (!fromBytes) return [];
-
+    if (!fromBytes) {
+      return [];
+    }
     const strings = new Array<string>(RGB_ANIMATION_STEPS + 1);
     for (let step = 0; step <= RGB_ANIMATION_STEPS; step++) {
       rgbAnimationByProgressBytes(fromBytes, toBytes, step / RGB_ANIMATION_STEPS, animationScratch);
@@ -70,10 +73,14 @@ export function createRgbStringCache(): RgbStringCache {
 
   function faded(fromColor: string, fade: number, progress: number): string | undefined {
     const fromBytes = getParsedColor(fromColor);
-    if (!fromBytes) return undefined;
+    if (!fromBytes) {
+      return undefined;
+    }
     let byFrom = fadedStrings.get(fade);
     if (!byFrom) {
-      if (fadedStrings.size >= CACHE_MAX_ENTRIES) fadedStrings.clear();
+      if (fadedStrings.size >= CACHE_MAX_ENTRIES) {
+        fadedStrings.clear();
+      }
       byFrom = new Map();
       fadedStrings.set(fade, byFrom);
     }
@@ -81,8 +88,12 @@ export function createRgbStringCache(): RgbStringCache {
     if (!strings) {
       fadeRgbToBytes(fromBytes, fade, fadeScratch);
       strings = buildSteps(fromColor, fadeScratch);
-      if (strings.length === 0) return undefined;
-      if (byFrom.size >= CACHE_MAX_ENTRIES) byFrom.clear();
+      if (strings.length === 0) {
+        return undefined;
+      }
+      if (byFrom.size >= CACHE_MAX_ENTRIES) {
+        byFrom.clear();
+      }
       byFrom.set(fromColor, strings);
     }
     return strings[Math.round(progress * RGB_ANIMATION_STEPS)];

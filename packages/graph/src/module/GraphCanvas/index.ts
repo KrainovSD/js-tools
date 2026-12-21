@@ -4,3 +4,7 @@ export * from "./lib";
 export { getDrawLink, getDrawNode } from "./slices";
 export * from "./types";
 export * from "./constants";
+export * from "./lib/simulation/simulations.model";
+export * from "./lib/simulation/simulations.lib";
+export * from "./lib/simulation/simulation-scheduler";
+export * from "./lib/simulation/simulation-worker-host";

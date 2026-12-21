@@ -1,4 +1,4 @@
-import { checkType } from "@/lib";
+import { checkType } from "@krainovsd/js-helpers";
 import type { GraphCanvas } from "../../GraphCanvas";
 import type { NodeInterface, NodeIterationPropsInterface } from "../../types";
 
