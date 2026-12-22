@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { VNodeIndexOutlined, VThunderboltOutlined } from "@krainovsd/vue-icons";
+  import { VClusterOutlined, VNodeIndexOutlined, VThunderboltOutlined } from "@krainovsd/vue-icons";
   import { ref, watch } from "vue";
   import type { GraphCanvas } from "@/module/GraphCanvas";
   import type { LinkData, NodeData } from "../types";
@@ -8,7 +8,7 @@
     graphController: GraphCanvas<NodeData, LinkData> | undefined;
   };
 
-  type WorkerSimulationMode = "off" | "d3" | "wasm";
+  type WorkerSimulationMode = "off" | "d3" | "wasm" | "async-wasm";
 
   const props = defineProps<Props>();
 
@@ -102,6 +102,17 @@
       @click="onToggleWorkerSimulation('wasm')"
     >
       <VThunderboltOutlined :size="16" />
+    </button>
+    <button
+      :class="[$style.button, { [$style.active]: workerSimulation === 'async-wasm' }]"
+      :title="
+        workerSimulation === 'async-wasm' ? 'turn off parallel wasm' : 'turn on parallel wasm'
+      "
+      @mousedown.stop
+      @wheel.stop
+      @click="onToggleWorkerSimulation('async-wasm')"
+    >
+      <VClusterOutlined :size="16" />
     </button>
     <button
       :class="$style.button"

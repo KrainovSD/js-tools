@@ -195,7 +195,7 @@ importers:
         version: 0.1.4(vue@3.5.14(typescript@5.8.3))
       '@krainovsd/vue-ui':
         specifier: 0.5.6
-        version: 0.5.6(@codemirror/search@6.5.10)(axios@1.20.0)(vue@3.5.14(typescript@5.8.3))
+        version: 0.5.6(axios@1.20.0)(vue@3.5.14(typescript@5.8.3))
       '@types/d3-array':
         specifier: 3.2.1
         version: 3.2.1
@@ -211,6 +211,9 @@ importers:
       '@types/node':
         specifier: 22.13.8
         version: 22.13.8
+      '@vitejs/plugin-basic-ssl':
+        specifier: ^2.3.0
+        version: 2.3.0(vite@6.2.1(@types/node@22.13.8)(sass-embedded@1.81.0)(sass@1.97.3)(terser@5.39.0)(yaml@2.7.0))
       '@vitejs/plugin-vue':
         specifier: 5.2.4
         version: 5.2.4(vite@6.2.1(@types/node@22.13.8)(sass-embedded@1.81.0)(sass@1.97.3)(terser@5.39.0)(yaml@2.7.0))(vue@3.5.14(typescript@5.8.3))
@@ -3174,6 +3177,12 @@ packages:
 
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
+
+  '@vitejs/plugin-basic-ssl@2.3.0':
+    resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
+    engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
+    peerDependencies:
+      vite: ^6.0.0 || ^7.0.0 || ^8.0.0
 
   '@vitejs/plugin-vue@5.2.4':
     resolution: {integrity: sha512-7Yx/SXSOcQq5HiiV3orevHUFn+pmMB4cgbEkDYgnkUWb0WfeQ/wa2yFv6D5ICiCQOVpjA7vYDXrC7AGO8yjDHA==}
@@ -7748,8 +7757,8 @@ packages:
   vue-component-type-helpers@2.2.10:
     resolution: {integrity: sha512-iDUO7uQK+Sab2tYuiP9D1oLujCWlhHELHMgV/cB13cuGbG4qwkLHvtfWb6FzvxrIOPDnU0oHsz2MlQjhYDeaHA==}
 
-  vue-component-type-helpers@3.4.3:
-    resolution: {integrity: sha512-TBhm70HDTWAZTKZbVbpckGA1toMRHzKQVSpqMmHGzCwhpRDlU8CBNwOeVlzW/6kPeAockfru2c3juh3l/k8XMQ==}
+  vue-component-type-helpers@3.4.4:
+    resolution: {integrity: sha512-+UnAbTiMIaUl9WftpaJo9AcoZFinI6WDFH095S/CaSlbcP/fuPtKWEfk3V62CiK07m/hz5ZwT+5GA2cn95Yn7g==}
 
   vue-docgen-api@4.79.2:
     resolution: {integrity: sha512-n9ENAcs+40awPZMsas7STqjkZiVlIjxIKgiJr5rSohDP0/JCrD9VtlzNojafsA1MChm/hz2h3PDtUedx3lbgfA==}
@@ -9597,7 +9606,7 @@ snapshots:
     dependencies:
       vue: 3.5.14(typescript@5.8.3)
 
-  '@krainovsd/vue-ui@0.5.6(@codemirror/search@6.5.10)(axios@1.20.0)(vue@3.5.14(typescript@5.8.3))':
+  '@krainovsd/vue-ui@0.5.6(axios@1.20.0)(vue@3.5.14(typescript@5.8.3))':
     dependencies:
       '@krainovsd/editor': 0.7.2(@codemirror/search@6.5.10)
       '@krainovsd/js-helpers': 0.20.2(axios@1.20.0)
@@ -10466,7 +10475,7 @@ snapshots:
       storybook: 9.0.16(@testing-library/dom@10.4.0)(prettier@3.6.1)
       type-fest: 2.19.0
       vue: 3.5.14(typescript@5.8.3)
-      vue-component-type-helpers: 3.4.3
+      vue-component-type-helpers: 3.4.4
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.2)':
     dependencies:
@@ -11027,6 +11036,10 @@ snapshots:
     optionalDependencies:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
+
+  '@vitejs/plugin-basic-ssl@2.3.0(vite@6.2.1(@types/node@22.13.8)(sass-embedded@1.81.0)(sass@1.97.3)(terser@5.39.0)(yaml@2.7.0))':
+    dependencies:
+      vite: 6.2.1(@types/node@22.13.8)(sass-embedded@1.81.0)(sass@1.97.3)(terser@5.39.0)(yaml@2.7.0)
 
   '@vitejs/plugin-vue@5.2.4(vite@6.2.1(@types/node@22.13.8)(sass-embedded@1.81.0)(sass@1.97.3)(terser@5.39.0)(yaml@2.7.0))(vue@3.5.14(typescript@5.8.3))':
     dependencies:
@@ -15410,7 +15423,7 @@ snapshots:
       rollup: 4.34.9
       vite: 6.2.1(@types/node@22.13.8)(sass-embedded@1.93.2)(sass@1.97.3)(terser@5.39.0)(yaml@2.7.0)
 
-  rollup-plugin-stats@1.3.9(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8)(sass@1.89.2)):
+  rollup-plugin-stats@1.3.9(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8)):
     optionalDependencies:
       rollup: 4.34.9
       vite: 6.3.5(@types/node@22.13.8)(sass@1.89.2)
@@ -15461,14 +15474,14 @@ snapshots:
 
   rollup-plugin-webpack-stats@2.0.7(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8)(sass@1.89.2)):
     dependencies:
-      rollup-plugin-stats: 1.3.9(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8)(sass@1.89.2))
+      rollup-plugin-stats: 1.3.9(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8))
     optionalDependencies:
       rollup: 4.34.9
       vite: 6.3.5(@types/node@22.13.8)(sass@1.89.2)
 
   rollup-plugin-webpack-stats@2.0.7(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8)):
     dependencies:
-      rollup-plugin-stats: 1.3.9(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8)(sass@1.89.2))
+      rollup-plugin-stats: 1.3.9(rollup@4.34.9)(vite@6.3.5(@types/node@22.13.8))
     optionalDependencies:
       rollup: 4.34.9
       vite: 6.3.5(@types/node@22.13.8)(sass@1.89.2)
@@ -16619,7 +16632,7 @@ snapshots:
 
   vue-component-type-helpers@2.2.10: {}
 
-  vue-component-type-helpers@3.4.3: {}
+  vue-component-type-helpers@3.4.4: {}
 
   vue-docgen-api@4.79.2(vue@3.5.14(typescript@5.8.3)):
     dependencies:

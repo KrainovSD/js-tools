@@ -6,3 +6,4 @@
 .npmrc
 /bench
 /src/app/wasm/engine.wasm
+/src/app/async-wasm/engine-parallel*.wasm

@@ -15,7 +15,7 @@ type DeferredEmit = { type: EmitType; tickMs?: number; gen: number };
 export interface GraphSimulationWorkerEngine {
   init(message: SimulationInitMessage): void | Promise<void>;
   applyConfig(config: ForceConfig): void;
-  tick(): void;
+  tick(): void | Promise<void>;
   alpha(): number;
   alphaMin(): number;
   setAlpha(value: number): void;
@@ -122,7 +122,7 @@ export class SimulationWorkerHost {
         const startTime = performance.now();
         let ticks = 0;
         while (performance.now() - startTime < message.maxTimeMs && ticks < message.maxTicks) {
-          this.engine.tick();
+          await this.engine.tick();
           ticks++;
           if (this.engine.alpha() <= this.engine.alphaMin()) break;
         }
@@ -141,7 +141,7 @@ export class SimulationWorkerHost {
     }
     try {
       const tickStart = performance.now();
-      this.engine.tick();
+      await this.engine.tick();
       const tickMs = performance.now() - tickStart;
       await this.emitPositions("tick", this.generation, tickMs);
       if (this.engine.alpha() < this.engine.alphaMin()) {

@@ -31,8 +31,12 @@ export function getNodeOptions(
       node.visible = false;
     }
     fillTargetFromObject(target, opts);
-    target.borderColor = highlight ? HIGHLIGHT_COLOR : selected ? SELECT_COLOR : "transparent";
-    target.borderWidth = highlight || selected ? 0.5 : 0.2;
+    target.borderColor = highlight
+      ? HIGHLIGHT_COLOR
+      : selected
+        ? SELECT_COLOR
+        : (opts.borderColor ?? "transparent");
+    target.borderWidth = highlight || selected ? 0.5 : (opts.borderWidth ?? 0.2);
     target.labelSize = opts.labelSize ?? (opts.shape === "text" ? 3.5 : undefined);
     // target.nodeExtraDraw = nodeExtraDraw;
     return target;

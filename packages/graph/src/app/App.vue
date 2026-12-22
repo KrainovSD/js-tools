@@ -70,7 +70,7 @@
 
   const rootRef = useTemplateRef("root");
 
-  type WorkerSimulationMode = "off" | "d3" | "wasm";
+  type WorkerSimulationMode = "off" | "d3" | "wasm" | "async-wasm";
 
   const workerSimulationMode = ref<WorkerSimulationMode>("off");
 
@@ -84,6 +84,12 @@
     if (mode === "wasm") {
       return () =>
         new Worker(new URL("./wasm/wasm-simulation-worker", import.meta.url), {
+          type: "module",
+        });
+    }
+    if (mode === "async-wasm") {
+      return () =>
+        new Worker(new URL("./async-wasm/async-wasm-simulation-worker", import.meta.url), {
           type: "module",
         });
     }
