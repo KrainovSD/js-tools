@@ -56,7 +56,7 @@ export function initSimulation<
         : this.forceSettings.simulationWorkerFactory,
       nodes: this.nodes,
       links: this.links,
-      idGetter: this.nodeSettings.idGetter.bind(this),
+      idGetter: this.nodeSettings.idGetter,
       config: resolveForceConfig(this.forceSettings, this.nodes, this.links, this.nodeOptionsCache),
       maxFps: this.graphSettings.maxFps,
       onTick,

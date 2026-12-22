@@ -5,6 +5,7 @@ import {
   nodeRadiusGetter,
   nodeSizeGetter,
 } from "../lib";
+import type { NodeOptionsInterface } from "../types";
 import { getTextLines } from "./draw-text";
 
 const EMPTY_LINES: string[] = [];
@@ -17,23 +18,27 @@ export function updateNodeCache<
   for (let i = 0; i < this.nodes.length; i++) {
     const node = this.nodes[i];
     const cache = this.nodeOptionsCache[i];
-    let nodeOptions = nodeIterationExtractor(
+    const target =
+      this.nodeOptionsPool.pop() ?? ({} as Required<NodeOptionsInterface<NodeData, LinkData>>);
+    const nodeOptions = nodeIterationExtractor(
       node,
       i,
       this.nodes,
       this,
       this.nodeSettings.options ?? {},
       nodeOptionsGetter,
+      target,
     );
     this.nodeOptionsCache[i] = nodeOptions;
     if (!cache || nodeOptions.shape != cache.shape) {
-      nodeOptions = nodeIterationExtractor(
+      nodeIterationExtractor(
         node,
         i,
         this.nodes,
         this,
         this.nodeSettings.options ?? {},
         nodeOptionsGetter,
+        target,
       );
     }
     let radius = nodeOptions.radius;

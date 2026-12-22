@@ -19,6 +19,7 @@ export default [
       camelcase: "off",
       "max-params": "off",
       "no-warning-comments": "off",
+      "@typescript-eslint/no-invalid-void-type": "off",
     },
   },
 ];

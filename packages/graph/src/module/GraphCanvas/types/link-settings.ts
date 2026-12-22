@@ -21,7 +21,12 @@ export type LinkSettingsInterface<
   particleCountByDistance?: number;
   particleSpeedByDistance?: number;
   options?:
-    | LinkIterationPropsInterface<NodeData, LinkData, LinkOptionsInterface<NodeData, LinkData>>
+    | LinkIterationPropsInterface<
+        NodeData,
+        LinkData,
+        LinkOptionsInterface<NodeData, LinkData> | void,
+        LinkOptionsInterface<NodeData, LinkData>
+      >
     | LinkOptionsInterface<NodeData, LinkData>;
 };
 

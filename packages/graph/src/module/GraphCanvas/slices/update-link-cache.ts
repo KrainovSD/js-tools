@@ -1,5 +1,6 @@
 import type { GraphCanvas } from "../GraphCanvas";
 import { extractLinkPointIds, linkIterationExtractor, linkOptionsGetter } from "../lib";
+import type { LinkOptionsInterface } from "../types";
 
 export function updateLinkCache<
   NodeData extends Record<string, unknown>,
@@ -12,6 +13,8 @@ export function updateLinkCache<
   for (let i = 0; i < this.links.length; i++) {
     const link = this.links[i];
     const cache = this.linkOptionsCache[i];
+    const target =
+      this.linkOptionsPool.pop() ?? ({} as Required<LinkOptionsInterface<NodeData, LinkData>>);
     const linkOptions = linkIterationExtractor(
       link,
       i,
@@ -19,6 +22,7 @@ export function updateLinkCache<
       this,
       this.linkSettings.options ?? {},
       linkOptionsGetter,
+      target,
     );
     this.linkOptionsCache[i] = linkOptions;
     if (!cache || linkOptions.color !== cache.color || linkOptions.width !== cache.width) {

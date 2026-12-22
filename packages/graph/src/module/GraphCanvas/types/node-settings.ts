@@ -1,6 +1,6 @@
 import type { GraphCanvas } from "../GraphCanvas";
 import type { NodeInterface, NodeShape, TextStyleEnum } from "./nodes";
-import type { NodeIterationPropsInterface } from "./utils";
+import type { NodeIterationPropsInterface, NodeIterationPropsNoThisInterface } from "./utils";
 
 export type NodeSettingsInterface<
   NodeData extends Record<string, unknown>,
@@ -26,9 +26,14 @@ export type NodeSettingsInterface<
   textSizeMax?: number;
   textShiftYMin?: number;
   textShiftYMax?: number;
-  idGetter?: NodeIterationPropsInterface<NodeData, LinkData, string | number>;
+  idGetter?: NodeIterationPropsNoThisInterface<NodeData, string | number>;
   options?:
-    | NodeIterationPropsInterface<NodeData, LinkData, NodeOptionsInterface<NodeData, LinkData>>
+    | NodeIterationPropsInterface<
+        NodeData,
+        LinkData,
+        NodeOptionsInterface<NodeData, LinkData> | void,
+        NodeOptionsInterface<NodeData, LinkData>
+      >
     | NodeOptionsInterface<NodeData, LinkData>;
 };
 

@@ -89,6 +89,8 @@ export class GraphCanvas<
     [];
   protected nodeOptionsCache: (Required<NodeOptionsInterface<NodeData, LinkData>> | undefined)[] =
     [];
+  protected linkOptionsPool: Required<LinkOptionsInterface<NodeData, LinkData>>[] = [];
+  protected nodeOptionsPool: Required<NodeOptionsInterface<NodeData, LinkData>>[] = [];
   protected isDragging: boolean = false;
   protected highlightedNode: NodeInterface<NodeData> | null = null;
   protected highlightedLink: LinkInterface<NodeData, LinkData> | null = null;
@@ -361,14 +363,34 @@ export class GraphCanvas<
     this.instantDraw();
   };
 
+  clearNodeOptionsCache = () => {
+    for (let i = 0; i < this.nodeOptionsCache.length; i++) {
+      const nodeOptions = this.nodeOptionsCache[i];
+      if (nodeOptions) {
+        this.nodeOptionsPool.push(nodeOptions);
+      }
+    }
+    this.nodeOptionsCache.length = 0;
+    this._nodeIndexDirty = true;
+  };
+
+  clearLinkOptionsCache = () => {
+    for (let i = 0; i < this.linkOptionsCache.length; i++) {
+      const linkOptions = this.linkOptionsCache[i];
+      if (linkOptions) {
+        this.linkOptionsPool.push(linkOptions);
+      }
+    }
+    this.linkOptionsCache.length = 0;
+  };
+
   clearCache = (keys: boolean | GraphCanvasCacheKeys[]) => {
     this._batchesDirty = true;
     if (keys === true) {
-      this.nodeOptionsCache.length = 0;
-      this.linkOptionsCache.length = 0;
+      this.clearNodeOptionsCache();
+      this.clearLinkOptionsCache();
       this.cachedNodeLabel.length = 0;
       this.cachedNodeText.length = 0;
-      this._nodeIndexDirty = true;
     } else if (isArray(keys)) {
       for (const key of keys) {
         switch (key) {
@@ -381,12 +403,11 @@ export class GraphCanvas<
             break;
           }
           case GRAPH_CACHE_TYPE.NodeOptions: {
-            this.nodeOptionsCache.length = 0;
-            this._nodeIndexDirty = true;
+            this.clearNodeOptionsCache();
             break;
           }
           case GRAPH_CACHE_TYPE.LinkOptions: {
-            this.linkOptionsCache.length = 0;
+            this.clearLinkOptionsCache();
             break;
           }
           default: {
@@ -536,8 +557,8 @@ export class GraphCanvas<
     this.highlightPositive = false;
     this.isSelecting = false;
     this.selectionRect = null;
-    this.nodeOptionsCache.length = 0;
-    this.linkOptionsCache.length = 0;
+    this.clearNodeOptionsCache();
+    this.clearLinkOptionsCache();
     this.cachedNodeLabel.length = 0;
     this.cachedNodeText.length = 0;
     this._batchesDirty = true;
@@ -728,7 +749,7 @@ export class GraphCanvas<
       this.simulation.init({
         nodes: this.nodes,
         links: this.links,
-        idGetter: this.nodeSettings.idGetter.bind(this),
+        idGetter: this.nodeSettings.idGetter,
         config: resolveForceConfig(
           this.forceSettings,
           this.nodes,

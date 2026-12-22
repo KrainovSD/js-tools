@@ -2,9 +2,11 @@ import type { GraphCanvas } from "../../GraphCanvas";
 import { LINK_OPTIONS, LINK_SETTINGS } from "../../constants";
 import type {
   GraphLinkSettingsInterface,
+  LinkInterface,
   LinkOptionsInterface,
   LinkSettingsInterface,
 } from "../../types";
+import { fillTargetFromObject } from "../utils/fill-target";
 
 export function linkSettingsGetter<
   NodeData extends Record<string, unknown>,
@@ -19,10 +21,14 @@ export function linkSettingsGetter<
 export function linkOptionsGetter<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
->(this: GraphCanvas<NodeData, LinkData>): Required<LinkOptionsInterface<NodeData, LinkData>> {
-  return {
-    ...LINK_OPTIONS,
-    drawExtraLink: null,
-    drawLink: null,
-  };
+>(
+  this: GraphCanvas<NodeData, LinkData>,
+  _link: LinkInterface<NodeData, LinkData>,
+  _i: number,
+  _links: LinkInterface<NodeData, LinkData>[],
+  target: Required<LinkOptionsInterface<NodeData, LinkData>>,
+): void {
+  fillTargetFromObject(target, LINK_OPTIONS);
+  target.drawLink = null;
+  target.drawExtraLink = null;
 }

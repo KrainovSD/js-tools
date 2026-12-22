@@ -8,6 +8,7 @@ import type {
   NodeOptionsInterface,
   NodeSettingsInterface,
 } from "../../types";
+import { fillTargetFromObject } from "../utils/fill-target";
 
 export function nodeSettingsGetter<
   NodeData extends Record<string, unknown>,
@@ -42,24 +43,24 @@ export function nodeOptionsGetter<
   this: GraphCanvas<NodeData, LinkData>,
   node: NodeInterface<NodeData>,
   index: number,
-): Required<NodeOptionsInterface<NodeData, LinkData>> {
+  _nodes: NodeInterface<NodeData>[],
+  target: Required<NodeOptionsInterface<NodeData, LinkData>>,
+): void {
   const { textShiftY, textSize } = nodeTextSizeGetter(this.areaTransform, this.nodeSettings);
   const shape = this.nodeOptionsCache[index]?.shape;
-  return {
-    ...NODE_OPTIONS,
-    nodeDraw: null,
-    nodeExtraDraw: null,
-    textDraw: null,
-    textExtraDraw: null,
-    color: color(String(node.group ?? "_DEFAULT")),
-    textShiftY,
-    textSize,
-    text:
-      shape === "text" || this.areaTransform.k < this.nodeSettings.textScaleMin
-        ? null
-        : (node.name ?? node.id.toString()),
-    label: shape === "text" ? (node.name ?? null) : (node.label ?? null),
-  };
+  fillTargetFromObject(target, NODE_OPTIONS);
+  target.color = color(String(node.group ?? "_DEFAULT"));
+  target.text =
+    shape === "text" || this.areaTransform.k < this.nodeSettings.textScaleMin
+      ? null
+      : (node.name ?? node.id.toString());
+  target.textShiftY = textShiftY;
+  target.textSize = textSize;
+  target.label = shape === "text" ? (node.name ?? null) : (node.label ?? null);
+  target.nodeDraw = null;
+  target.nodeExtraDraw = null;
+  target.textDraw = null;
+  target.textExtraDraw = null;
 }
 
 export function nodeTextSizeGetter<
