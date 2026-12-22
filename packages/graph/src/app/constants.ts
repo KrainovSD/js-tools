@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: GraphSettings = {
   },
   graphSettings: {
     ...GRAPH_SETTINGS,
+    smartCache: true,
     // zoomExtent: [0.3, 10],
     // translateExtentCoefficient: [10, 10],
   },

@@ -27,6 +27,7 @@ import {
   initZoom,
   updateLinkCache,
   updateNodeCache,
+  updateNodeCacheZoom,
 } from "./slices";
 import type {
   ForceSettingsInterface,
@@ -861,16 +862,24 @@ export class GraphCanvas<
     const oldTransform = this.areaTransform;
     this.areaTransform = event.transform;
     if (this.areaTransform.k !== oldTransform.k) {
-      updateLinkCache.call<
-        GraphCanvas<NodeData, LinkData>,
-        Parameters<typeof updateLinkCache>,
-        ReturnType<typeof updateLinkCache>
-      >(this);
-      updateNodeCache.call<
-        GraphCanvas<NodeData, LinkData>,
-        Parameters<typeof updateNodeCache>,
-        ReturnType<typeof updateNodeCache>
-      >(this);
+      if (this.graphSettings.smartCache && this.nodeOptionsCache.length > 0) {
+        updateNodeCacheZoom.call<
+          GraphCanvas<NodeData, LinkData>,
+          Parameters<typeof updateNodeCacheZoom>,
+          ReturnType<typeof updateNodeCacheZoom>
+        >(this, oldTransform);
+      } else {
+        updateLinkCache.call<
+          GraphCanvas<NodeData, LinkData>,
+          Parameters<typeof updateLinkCache>,
+          ReturnType<typeof updateLinkCache>
+        >(this);
+        updateNodeCache.call<
+          GraphCanvas<NodeData, LinkData>,
+          Parameters<typeof updateNodeCache>,
+          ReturnType<typeof updateNodeCache>
+        >(this);
+      }
     }
     this._batchesDirty = true;
     this.tick();

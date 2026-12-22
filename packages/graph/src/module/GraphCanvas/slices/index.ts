@@ -12,3 +12,4 @@ export * from "./draw-text";
 export * from "./export-svg";
 export * from "./update-link-cache";
 export * from "./update-node-cache";
+export * from "./update-node-cache-zoom";

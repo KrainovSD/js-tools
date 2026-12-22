@@ -23,4 +23,5 @@ export type GraphSettingsInterface<NodeData extends Record<string, unknown>> = {
     pyEvent: number,
   ) => number | undefined;
   maxFps?: number;
+  smartCache?: boolean;
 };

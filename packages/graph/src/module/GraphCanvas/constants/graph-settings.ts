@@ -14,4 +14,5 @@ export const GRAPH_SETTINGS: Required<GraphSettingsInterface<Record<string, unkn
   dragPlaceCoefficient: dragPlaceCoefficientGetter,
   zoomInitial: null,
   maxFps: 60,
+  smartCache: false,
 };
