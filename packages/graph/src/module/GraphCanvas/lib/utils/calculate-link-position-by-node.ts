@@ -11,9 +11,15 @@ export type LinkPosition = {
   distance: number;
 };
 
-const sourcePoint = { x: 0, y: 0 };
-const targetPoint = { x: 0, y: 0 };
-const targetPointArrow = { x: 0, y: 0 };
+export type Point = {
+  x: number;
+  y: number;
+};
+
+const sourcePoint: Point = { x: 0, y: 0 };
+const targetPoint: Point = { x: 0, y: 0 };
+const targetPointArrow: Point = { x: 0, y: 0 };
+const fixedPoint: Point = { x: 0, y: 0 };
 
 export function calculateLinkPositionByNode<NodeData extends Record<string, unknown>>(
   xStart: number,
@@ -25,42 +31,17 @@ export function calculateLinkPositionByNode<NodeData extends Record<string, unkn
   arrowSize = 0,
   result?: LinkPosition,
 ): LinkPosition {
-  getLinkPoint(
-    {
-      xStart,
-      yStart,
-      xEnd,
-      yEnd,
-      arrowSize: 0,
-      node: sourceNode,
-      oppositeNode: targetNode,
-    },
-    sourcePoint,
-  );
-  getLinkPoint(
-    {
-      xStart: xEnd,
-      yStart: yEnd,
-      xEnd: xStart,
-      yEnd: yStart,
-      arrowSize: arrowSize > 0 ? arrowSize * 0.9 : 0,
-      node: targetNode,
-      oppositeNode: sourceNode,
-    },
+  getLinkPointByNode(sourceNode, xStart, yStart, xEnd, yEnd, 0, sourcePoint);
+  getLinkPointByNode(
+    targetNode,
+    xEnd,
+    yEnd,
+    xStart,
+    yStart,
+    arrowSize > 0 ? arrowSize * 0.9 : 0,
     targetPoint,
   );
-  getLinkPoint(
-    {
-      xStart: xEnd,
-      yStart: yEnd,
-      xEnd: xStart,
-      yEnd: yStart,
-      arrowSize: 0,
-      node: targetNode,
-      oppositeNode: sourceNode,
-    },
-    targetPointArrow,
-  );
+  getLinkPointByNode(targetNode, xEnd, yEnd, xStart, yStart, 0, targetPointArrow);
   const distance = Math.sqrt(
     (targetPoint.x - sourcePoint.x) ** 2 + (targetPoint.y - sourcePoint.y) ** 2,
   );
@@ -83,37 +64,25 @@ export function calculateLinkPositionByNode<NodeData extends Record<string, unkn
   return out;
 }
 
-type Point = {
-  x: number;
-  y: number;
-};
-
-type GetLinkPointProps<NodeData extends Record<string, unknown>> = {
-  xStart: number;
-  yStart: number;
-  xEnd: number;
-  yEnd: number;
-  arrowSize: number;
-  node: NodeInterface<NodeData>;
-  oppositeNode: NodeInterface<NodeData>;
-};
-function getLinkPoint<NodeData extends Record<string, unknown>>(
-  opts: GetLinkPointProps<NodeData>,
+export function getLinkPointByNode<NodeData extends Record<string, unknown>>(
+  node: NodeInterface<NodeData>,
+  x: number,
+  y: number,
+  toX: number,
+  toY: number,
+  arrowSize: number,
   out: Point,
 ) {
-  switch (opts.node._shape) {
+  switch (node._shape) {
     case "circle": {
       getCircleIntersection(
-        {
-          x: opts.xStart,
-          y: opts.yStart,
-          radius:
-            (opts.node._radius ?? COMMON_SETTINGS.nodeRadius) +
-            (opts.node._borderWidth ? opts.node._borderWidth / 2 : 0),
-          oppositeX: opts.xEnd,
-          oppositeY: opts.yEnd,
-          arrowSize: opts.arrowSize,
-        },
+        x,
+        y,
+        (node._radius ?? COMMON_SETTINGS.nodeRadius) +
+          (node._borderWidth ? node._borderWidth / 2 : 0),
+        toX,
+        toY,
+        arrowSize,
         out,
       );
       break;
@@ -121,70 +90,64 @@ function getLinkPoint<NodeData extends Record<string, unknown>>(
     case "square":
     case "text": {
       getRectangleIntersection(
-        {
-          arrowSize: opts.arrowSize,
-          x: opts.xStart,
-          y: opts.yStart,
-          height: (opts.node._height ?? COMMON_SETTINGS.nodeSize) + (opts.node._borderWidth ?? 0),
-          width: (opts.node._width ?? COMMON_SETTINGS.nodeSize) + (opts.node._borderWidth ?? 0),
-          oppositeX: opts.xEnd,
-          oppositeY: opts.yEnd,
-          borderRadius: opts.node._shape === "text" ? 0 : (opts.node._borderRadius ?? 0),
-        },
+        x,
+        y,
+        (node._width ?? COMMON_SETTINGS.nodeSize) + (node._borderWidth ?? 0),
+        (node._height ?? COMMON_SETTINGS.nodeSize) + (node._borderWidth ?? 0),
+        toX,
+        toY,
+        arrowSize,
+        node._shape === "text" ? 0 : (node._borderRadius ?? 0),
         out,
       );
       break;
     }
     default: {
       getCircleIntersection(
-        {
-          x: opts.xStart,
-          y: opts.yStart,
-          radius: opts.node._radius ?? COMMON_SETTINGS.nodeRadius,
-          oppositeX: opts.xEnd,
-          oppositeY: opts.yEnd,
-          arrowSize: opts.arrowSize,
-        },
+        x,
+        y,
+        node._radius ?? COMMON_SETTINGS.nodeRadius,
+        toX,
+        toY,
+        arrowSize,
         out,
       );
     }
   }
 }
 
-type GetCircleIntersection = {
-  x: number;
-  y: number;
-  radius: number;
-  oppositeX: number;
-  oppositeY: number;
-  arrowSize: number;
-};
-
-function getCircleIntersection(opts: GetCircleIntersection, out: Point) {
-  const dx = opts.oppositeX - opts.x;
-  const dy = opts.oppositeY - opts.y;
+function getCircleIntersection(
+  x: number,
+  y: number,
+  radius: number,
+  oppositeX: number,
+  oppositeY: number,
+  arrowSize: number,
+  out: Point,
+) {
+  const dx = oppositeX - x;
+  const dy = oppositeY - y;
   const dr = Math.sqrt(dx * dx + dy * dy);
-  const radius = opts.radius + opts.arrowSize;
-  out.x = opts.x + (dx * radius) / dr;
-  out.y = opts.y + (dy * radius) / dr;
+  const r = radius + arrowSize;
+  out.x = x + (dx * r) / dr;
+  out.y = y + (dy * r) / dr;
 }
 
-type GetRectangleIntersection = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  oppositeX: number;
-  oppositeY: number;
-  arrowSize: number;
-  borderRadius: number;
-};
-
-function getRectangleIntersection(opts: GetRectangleIntersection, out: Point) {
-  const halfWidth = opts.width / 2;
-  const halfHeight = opts.height / 2;
-  const dx = opts.oppositeX - opts.x;
-  const dy = opts.oppositeY - opts.y;
+function getRectangleIntersection(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  oppositeX: number,
+  oppositeY: number,
+  arrowSize: number,
+  borderRadius: number,
+  out: Point,
+) {
+  const halfWidth = width / 2;
+  const halfHeight = height / 2;
+  const dx = oppositeX - x;
+  const dy = oppositeY - y;
   let relX: number, relY: number;
   if (Math.abs(dx) <= halfWidth && Math.abs(dy) <= halfHeight) {
     const distToRight = halfWidth - dx;
@@ -213,19 +176,21 @@ function getRectangleIntersection(opts: GetRectangleIntersection, out: Point) {
       }
     }
   }
-  if (opts.borderRadius != undefined) {
-    const fixed = squareRadiusFix(relX, relY, halfWidth, halfHeight, opts.borderRadius);
-    if (fixed.x != undefined) relX = fixed.x;
-    if (fixed.y != undefined) relY = fixed.y;
+  if (
+    borderRadius > 0 &&
+    squareRadiusFix(relX, relY, halfWidth, halfHeight, borderRadius, fixedPoint)
+  ) {
+    relX = fixedPoint.x;
+    relY = fixedPoint.y;
   }
-  if (opts.arrowSize > 0) {
+  if (arrowSize > 0) {
     const edgeDist = Math.sqrt(relX * relX + relY * relY);
-    const scale = (edgeDist + opts.arrowSize) / edgeDist;
+    const scale = (edgeDist + arrowSize) / edgeDist;
     relX *= scale;
     relY *= scale;
   }
-  out.x = opts.x + relX;
-  out.y = opts.y + relY;
+  out.x = x + relX;
+  out.y = y + relY;
 }
 
 function squareRadiusFix(
@@ -234,72 +199,120 @@ function squareRadiusFix(
   halfWidth: number,
   halfHeight: number,
   borderRadius: number,
-) {
+  out: Point,
+): boolean {
   const epsilon = 1e-6;
   const absX = Math.abs(relX);
   const absY = Math.abs(relY);
-
   let side: string | null = null;
   if (absX >= halfWidth - epsilon) {
     side = relX > 0 ? "right" : "left";
   } else if (absY >= halfHeight - epsilon) {
     side = relY > 0 ? "top" : "bottom";
   }
-
   if (side) {
     const topBound = halfHeight - borderRadius;
     const bottomBound = -topBound;
     const rightBound = halfWidth - borderRadius;
     const leftBound = -rightBound;
-
     switch (side) {
       case "right":
         if (relY > topBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "right-top");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "right-top",
+            out,
+          );
         } else if (relY < bottomBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "right-bottom");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "right-bottom",
+            out,
+          );
         }
         break;
       case "left":
         if (relY > topBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "left-top");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "left-top",
+            out,
+          );
         } else if (relY < bottomBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "left-bottom");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "left-bottom",
+            out,
+          );
         }
         break;
       case "top":
         if (relX > rightBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "top-right");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "top-right",
+            out,
+          );
         } else if (relX < leftBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "top-left");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "top-left",
+            out,
+          );
         }
         break;
       case "bottom":
         if (relX > rightBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "bottom-right");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "bottom-right",
+            out,
+          );
         } else if (relX < leftBound) {
-          return checkIntersection(relX, relY, halfWidth, halfHeight, borderRadius, "bottom-left");
+          return intersectWithCircle(
+            relX,
+            relY,
+            halfWidth,
+            halfHeight,
+            borderRadius,
+            "bottom-left",
+            out,
+          );
         }
         break;
       default:
         break;
     }
   }
-
-  return { x: undefined, y: undefined };
-}
-
-function checkIntersection(
-  relX: number,
-  relY: number,
-  halfWidth: number,
-  halfHeight: number,
-  r: number,
-  corner: Parameters<typeof intersectWithCircle>[5],
-) {
-  const intersect = intersectWithCircle(relX, relY, halfWidth, halfHeight, r, corner);
-
-  return intersect ?? { x: undefined, y: undefined };
+  return false;
 }
 
 function intersectWithCircle(
@@ -317,7 +330,8 @@ function intersectWithCircle(
     | "top-left"
     | "bottom-right"
     | "bottom-left",
-) {
+  out: Point,
+): boolean {
   switch (corner) {
     case "top-right":
       corner = "right-top";
@@ -334,7 +348,6 @@ function intersectWithCircle(
     default:
       break;
   }
-
   let cx: number, cy: number;
   switch (corner) {
     case "right-top":
@@ -354,28 +367,27 @@ function intersectWithCircle(
       cy = -halfHeight + r;
       break;
     default:
-      return null;
+      return false;
   }
-
   const a = relX ** 2 + relY ** 2;
-  if (a === 0) return null;
-
+  if (a === 0) {
+    return false;
+  }
   const b = -2 * (relX * cx + relY * cy);
   const c = cx ** 2 + cy ** 2 - r ** 2;
   const discriminant = b ** 2 - 4 * a * c;
-
-  if (discriminant < 0) return null;
+  if (discriminant < 0) {
+    return false;
+  }
   const sqrtD = Math.sqrt(discriminant);
-
   const t2 = (-b - sqrtD) / (2 * a);
   const t1 = (-b + sqrtD) / (2 * a);
   const t = t2 > 0 ? t2 : t1 > 0 ? t1 : null;
-
-  if (t === null || t >= 1) return null;
-
+  if (t === null || t >= 1) {
+    return false;
+  }
   const x = t * relX;
   const y = t * relY;
-
   let valid = false;
   switch (corner) {
     case "right-top":
@@ -393,6 +405,10 @@ function intersectWithCircle(
     default:
       break;
   }
-
-  return valid ? { x, y } : null;
+  if (!valid) {
+    return false;
+  }
+  out.x = x;
+  out.y = y;
+  return true;
 }

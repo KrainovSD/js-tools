@@ -284,7 +284,7 @@ export function getDrawNode<
     nodeItem.shape = nodeOptions.shape;
     nodeItem.x = node.x;
     nodeItem.y = node.y;
-    nodeItem.radius = radius;
+    nodeItem.radius = nodeOptions.shape === "square" ? (node._borderRadius ?? 0) : radius;
     nodeItem.width = width;
     nodeItem.height = height;
     nodeItem.image = image;

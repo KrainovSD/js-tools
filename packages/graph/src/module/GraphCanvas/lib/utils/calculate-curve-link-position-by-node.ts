@@ -1,5 +1,5 @@
-import { COMMON_SETTINGS } from "../../constants";
 import type { NodeInterface } from "../../types";
+import { type Point, getLinkPointByNode } from "./calculate-link-position-by-node";
 
 export const CURVE_OFFSET_RATIO = 0.12;
 
@@ -14,7 +14,7 @@ export type CurveLinkPosition = {
   yEndArrow: number;
 };
 
-const point = { x: 0, y: 0 };
+const point: Point = { x: 0, y: 0 };
 
 export function calculateCurveLinkPositionByNode<NodeData extends Record<string, unknown>>(
   xStart: number,
@@ -27,11 +27,6 @@ export function calculateCurveLinkPositionByNode<NodeData extends Record<string,
   arrowSize: number = 0,
   result?: CurveLinkPosition,
 ): CurveLinkPosition {
-  const sourceRadius =
-    (sourceNode._radius ?? COMMON_SETTINGS.nodeRadius) + (sourceNode._borderWidth ?? 0) * 0.5;
-  const targetRadius =
-    (targetNode._radius ?? COMMON_SETTINGS.nodeRadius) + (targetNode._borderWidth ?? 0) * 0.5;
-  const effectiveTargetRadius = targetRadius + arrowSize * 0.9;
   const mx = (xStart + xEnd) * 0.5;
   const my = (yStart + yEnd) * 0.5;
   const dx = xEnd - xStart;
@@ -53,31 +48,24 @@ export function calculateCurveLinkPositionByNode<NodeData extends Record<string,
     xEndArrow: 0,
     yEndArrow: 0,
   };
-  adjustPointInto(xStart, yStart, xControl, yControl, sourceRadius, point);
+  getLinkPointByNode(sourceNode, xStart, yStart, xControl, yControl, 0, point);
   out.xStart = point.x;
   out.yStart = point.y;
-  adjustPointInto(xEnd, yEnd, xControl, yControl, effectiveTargetRadius, point);
+  getLinkPointByNode(
+    targetNode,
+    xEnd,
+    yEnd,
+    xControl,
+    yControl,
+    arrowSize > 0 ? arrowSize * 0.9 : 0,
+    point,
+  );
   out.xEnd = point.x;
   out.yEnd = point.y;
-  adjustPointInto(xEnd, yEnd, xControl, yControl, targetRadius, point);
+  getLinkPointByNode(targetNode, xEnd, yEnd, xControl, yControl, 0, point);
   out.xEndArrow = point.x;
   out.yEndArrow = point.y;
   out.xControl = xControl;
   out.yControl = yControl;
   return out;
-}
-
-function adjustPointInto(
-  x: number,
-  y: number,
-  xControl: number,
-  yControl: number,
-  radius: number,
-  out: { x: number; y: number },
-) {
-  const dxToControl = xControl - x;
-  const dyToControl = yControl - y;
-  const distToControl = Math.sqrt(dxToControl * dxToControl + dyToControl * dyToControl) || 1;
-  out.x = x + (dxToControl / distToControl) * radius;
-  out.y = y + (dyToControl / distToControl) * radius;
 }
