@@ -38,6 +38,10 @@ export function getNodeOptions(
         : (opts.borderColor ?? "transparent");
     target.borderWidth = highlight || selected ? 0.5 : (opts.borderWidth ?? 0.2);
     target.labelSize = opts.labelSize ?? (opts.shape === "text" ? 3.5 : undefined);
+    if (target.shape == "text") {
+      target.label = node.name ?? node.id.toString();
+      target.text = null;
+    }
     // target.nodeExtraDraw = nodeExtraDraw;
     return target;
   };

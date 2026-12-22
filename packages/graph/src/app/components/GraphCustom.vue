@@ -21,7 +21,7 @@
     extractLinkPointIds,
   } from "@/module/GraphCanvas";
   import { DEFAULT_SETTINGS } from "../constants";
-  import { getLinkOptions, getNodeOptions, prepareData } from "../lib";
+  import { getLinkOptions, getNodeOptions, prepareData, useRawSettings } from "../lib";
   import type { Graph, Link, LinkData, Node, NodeData } from "../types";
 
   type Props = {
@@ -44,12 +44,19 @@
     prepareData({ nodes: props.graph.nodes, links: props.graph.links }),
   );
 
+  const rawForceSettings = useRawSettings(() => props.forceSettings);
+  const rawHighlightSettings = useRawSettings(() => props.highlightSettings);
+  const rawNodeSettings = useRawSettings(() => props.nodeSettings);
+  const rawLinkSettings = useRawSettings(() => props.linkSettings);
+  const rawNodeOptions = useRawSettings(() => props.nodeOptions);
+  const rawLinkOptions = useRawSettings(() => props.linkOptions);
+
   function onClick(event: MouseEvent | TouchEvent, node: Node | undefined, link: Link | undefined) {
     if (!graphController.value) return;
     selectedNodes.value = [];
     graphController.value.changeSettings({
       nodeSettings: {
-        options: getNodeOptions(props.nodeOptions, selectedNode.value, selectedNodes.value),
+        options: getNodeOptions(rawNodeOptions.value, selectedNode.value, [...selectedNodes.value]),
       },
     });
 
@@ -138,7 +145,9 @@
           selectedNodes.value = [];
           graphController.value?.changeSettings({
             nodeSettings: {
-              options: getNodeOptions(props.nodeOptions, selectedNode.value, selectedNodes.value),
+              options: getNodeOptions(rawNodeOptions.value, selectedNode.value, [
+                ...selectedNodes.value,
+              ]),
             },
           });
         }
@@ -152,7 +161,7 @@
 
   /** force settings */
   watch(
-    () => props.forceSettings,
+    rawForceSettings,
     (forceSettings) => {
       if (!graphController.value) return;
 
@@ -162,7 +171,7 @@
   );
   /** highlight settings */
   watch(
-    () => props.highlightSettings,
+    rawHighlightSettings,
     (highlightSettings) => {
       if (!graphController.value) return;
 
@@ -172,7 +181,7 @@
   );
   /** node settings */
   watch(
-    () => [props.nodeSettings, props.nodeOptions, selectedNode.value] as const,
+    [rawNodeSettings, rawNodeOptions, selectedNode] as const,
     ([nodeSettings, nodeOptions, selectedNode]) => {
       if (!graphController.value) return;
 
@@ -180,7 +189,7 @@
         {
           nodeSettings: {
             ...nodeSettings,
-            options: getNodeOptions(nodeOptions, selectedNode, selectedNodes.value),
+            options: getNodeOptions(nodeOptions, selectedNode, [...selectedNodes.value]),
           },
         },
         [GRAPH_CACHE_TYPE.NodeOptions],
@@ -190,7 +199,7 @@
   );
   /** link settings */
   watch(
-    () => [props.linkSettings, props.linkOptions] as const,
+    [rawLinkSettings, rawLinkOptions] as const,
     ([linkSettings, linkOptions]) => {
       if (!graphController.value) return;
 
@@ -224,16 +233,18 @@
         root: graphRef,
         links: toRaw(checkedGraph.value.links),
         nodes: toRaw(checkedGraph.value.nodes),
-        forceSettings: props.forceSettings,
+        forceSettings: rawForceSettings.value,
         graphSettings: DEFAULT_SETTINGS.graphSettings,
-        highlightSettings: props.highlightSettings,
+        highlightSettings: rawHighlightSettings.value,
         linkSettings: {
-          ...props.linkSettings,
-          options: getLinkOptions(props.linkOptions),
+          ...rawLinkSettings.value,
+          options: getLinkOptions(rawLinkOptions.value),
         },
         nodeSettings: {
-          ...props.nodeSettings,
-          options: getNodeOptions(props.nodeOptions, selectedNode.value, selectedNodes.value),
+          ...rawNodeSettings.value,
+          options: getNodeOptions(rawNodeOptions.value, selectedNode.value, [
+            ...selectedNodes.value,
+          ]),
         },
         listeners: {
           onClick,
@@ -253,7 +264,9 @@
             selectedNodes.value = nodes;
             controller.changeSettings({
               nodeSettings: {
-                options: getNodeOptions(props.nodeOptions, selectedNode.value, selectedNodes.value),
+                options: getNodeOptions(rawNodeOptions.value, selectedNode.value, [
+                  ...selectedNodes.value,
+                ]),
               },
             });
           },

@@ -42,21 +42,20 @@ export function nodeOptionsGetter<
 >(
   this: GraphCanvas<NodeData, LinkData>,
   node: NodeInterface<NodeData>,
-  index: number,
+  _index: number,
   _nodes: NodeInterface<NodeData>[],
   target: Required<NodeOptionsInterface<NodeData, LinkData>>,
 ): void {
   const { textShiftY, textSize } = nodeTextSizeGetter(this.areaTransform, this.nodeSettings);
-  const shape = this.nodeOptionsCache[index]?.shape;
   fillTargetFromObject(target, NODE_OPTIONS);
   target.color = color(String(node.group ?? "_DEFAULT"));
   target.text =
-    shape === "text" || this.areaTransform.k < this.nodeSettings.textScaleMin
+    this.areaTransform.k < this.nodeSettings.textScaleMin
       ? null
       : (node.name ?? node.id.toString());
   target.textShiftY = textShiftY;
   target.textSize = textSize;
-  target.label = shape === "text" ? (node.name ?? null) : (node.label ?? null);
+  target.label = node.label ?? null;
   target.nodeDraw = null;
   target.nodeExtraDraw = null;
   target.textDraw = null;

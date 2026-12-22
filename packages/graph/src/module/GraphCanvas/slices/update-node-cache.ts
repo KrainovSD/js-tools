@@ -30,17 +30,6 @@ export function updateNodeCache<
       target,
     );
     this.nodeOptionsCache[i] = nodeOptions;
-    if (!cache || nodeOptions.shape != cache.shape) {
-      nodeIterationExtractor(
-        node,
-        i,
-        this.nodes,
-        this,
-        this.nodeSettings.options ?? {},
-        nodeOptionsGetter,
-        target,
-      );
-    }
     let radius = nodeOptions.radius;
     let width = nodeOptions.width;
     let height = nodeOptions.height;

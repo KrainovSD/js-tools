@@ -4,8 +4,6 @@ import { ZoomTransform, zoom } from "d3-zoom";
 import type { GraphCanvas } from "../GraphCanvas";
 import { computeGraphBounds } from "../lib";
 import type { ZoomEventInterface } from "../types";
-import { updateLinkCache } from "./update-link-cache";
-import { updateNodeCache } from "./update-node-cache";
 
 const DEFAULT_ZOOM_EXTENT: [number, number] = [0.3, 10];
 const DEFAULT_TRANSLATE_EXTENT_COEFFICIENT = 8;
@@ -35,36 +33,20 @@ export function initZoom<
     bounds,
   );
   this._translateExtent = translateExtent;
-
   const zoomInstance = zoom<HTMLCanvasElement, unknown>()
     .scaleExtent(zoomExtent)
     .filter((event) => {
       return !(event instanceof MouseEvent && event.shiftKey);
     })
     .on("zoom", (event: ZoomEventInterface) => {
-      if (this._zoomAnimating) return;
-      this.listeners.onZoom?.call?.(this, event);
-      const oldTransform = this.areaTransform;
-      this.areaTransform = event.transform;
-      if (this.areaTransform.k !== oldTransform.k) {
-        updateLinkCache.call<
-          GraphCanvas<NodeData, LinkData>,
-          Parameters<typeof updateLinkCache>,
-          ReturnType<typeof updateLinkCache>
-        >(this);
-        updateNodeCache.call<
-          GraphCanvas<NodeData, LinkData>,
-          Parameters<typeof updateNodeCache>,
-          ReturnType<typeof updateNodeCache>
-        >(this);
+      this._pendingZoomEvent = event;
+      if (this._zoomEventRafId != undefined) {
+        return;
       }
-      this._batchesDirty = true;
-      this.tick();
+      this._zoomEventRafId = requestAnimationFrame(this.onZoom);
     });
-
   zoomInstance.translateExtent(translateExtent);
   d3Select(this.area).call(zoomInstance).on("dblclick.zoom", null);
-
   const zoomInitial = currentZoom ?? this.graphSettings.zoomInitial;
   this.areaTransform = new ZoomTransform(
     Math.max(zoomInitial?.k ?? 1, zoomExtent[0]),

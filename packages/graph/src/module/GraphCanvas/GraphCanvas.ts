@@ -44,6 +44,7 @@ import type {
   NodeInterface,
   NodeOptionsInterface,
   PrecomputeForceSettingsInterface,
+  ZoomEventInterface,
 } from "./types";
 
 export class GraphCanvas<
@@ -78,6 +79,8 @@ export class GraphCanvas<
   protected _simulationFactory: (() => Worker) | undefined;
   protected areaTransform: ZoomTransform = zoomIdentity;
   protected _translateExtent: [[number, number], [number, number]] | undefined;
+  protected _pendingZoomEvent: ZoomEventInterface | undefined;
+  protected _zoomEventRafId: number | undefined;
   protected draw: (this: GraphCanvas<NodeData, LinkData>) => void;
   protected instantDraw: (this: GraphCanvas<NodeData, LinkData>) => void;
   protected eventAbortController: AbortController;
@@ -519,6 +522,11 @@ export class GraphCanvas<
       cancelAnimationFrame(this._zoomAnimationRafId);
       this._zoomAnimationRafId = undefined;
     }
+    if (this._zoomEventRafId != undefined) {
+      cancelAnimationFrame(this._zoomEventRafId);
+      this._zoomEventRafId = undefined;
+    }
+    this._pendingZoomEvent = undefined;
     this._zoomAnimating = false;
     if (this._debouncedDrawId != undefined) {
       clearTimeout(this._debouncedDrawId);
@@ -837,6 +845,35 @@ export class GraphCanvas<
       this.particles.length = 0;
       this.tick();
     }
+  };
+
+  protected onZoom = () => {
+    this._zoomEventRafId = undefined;
+    const event = this._pendingZoomEvent;
+    this._pendingZoomEvent = undefined;
+    if (!event) {
+      return;
+    }
+    if (this._zoomAnimating) {
+      return;
+    }
+    this.listeners.onZoom?.call?.(this, event);
+    const oldTransform = this.areaTransform;
+    this.areaTransform = event.transform;
+    if (this.areaTransform.k !== oldTransform.k) {
+      updateLinkCache.call<
+        GraphCanvas<NodeData, LinkData>,
+        Parameters<typeof updateLinkCache>,
+        ReturnType<typeof updateLinkCache>
+      >(this);
+      updateNodeCache.call<
+        GraphCanvas<NodeData, LinkData>,
+        Parameters<typeof updateNodeCache>,
+        ReturnType<typeof updateNodeCache>
+      >(this);
+    }
+    this._batchesDirty = true;
+    this.tick();
   };
 
   protected animateZoom = (
