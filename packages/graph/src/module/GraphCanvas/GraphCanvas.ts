@@ -82,6 +82,7 @@ export class GraphCanvas<
   protected _translateExtent: [[number, number], [number, number]] | undefined;
   protected _pendingZoomEvent: ZoomEventInterface | undefined;
   protected _zoomEventRafId: number | undefined;
+  protected _rafTickId: number | undefined;
   protected draw: (this: GraphCanvas<NodeData, LinkData>) => void;
   protected instantDraw: (this: GraphCanvas<NodeData, LinkData>) => void;
   protected eventAbortController: AbortController;
@@ -111,7 +112,6 @@ export class GraphCanvas<
   protected selectionAbortController: AbortController | undefined;
   protected _zoomAnimating: boolean = false;
   protected _zoomAnimationRafId: number | undefined;
-  protected _debouncedDrawId: NodeJS.Timeout | undefined;
   protected _batchesDirty: boolean = true;
   protected _nodeIndex: Quadtree<NodeInterface<NodeData>> | undefined;
   protected _nodeIndexDirty: boolean = true;
@@ -353,7 +353,6 @@ export class GraphCanvas<
 
   updateSize = () => {
     if (!this.area) return;
-
     const { width, height } = this.root.getBoundingClientRect();
     this.width = width;
     this.height = height;
@@ -529,9 +528,9 @@ export class GraphCanvas<
     }
     this._pendingZoomEvent = undefined;
     this._zoomAnimating = false;
-    if (this._debouncedDrawId != undefined) {
-      clearTimeout(this._debouncedDrawId);
-      this._debouncedDrawId = undefined;
+    if (this._rafTickId != undefined) {
+      cancelAnimationFrame(this._rafTickId);
+      this._rafTickId = undefined;
     }
     this._nodeIndex = undefined;
     this._nodeIndexDirty = true;
@@ -605,24 +604,23 @@ export class GraphCanvas<
 
   protected initSmartDraw = (draw: ReturnType<typeof initDraw>) => {
     const frameInterval = 1000 / this.graphSettings.maxFps;
-    let lastDraw = 0;
+    let nextDrawTime = 0;
     return () => {
-      if (this._debouncedDrawId != undefined) {
+      if (this._rafTickId != undefined) {
         return;
       }
-      const elapsed = performance.now() - lastDraw;
-      if (elapsed < frameInterval) {
-        this._debouncedDrawId = setTimeout(() => {
-          this._debouncedDrawId = undefined;
-          lastDraw = performance.now();
-          draw();
-          this.simulation?.onFramePainted?.();
-        }, frameInterval - elapsed);
-        return;
-      }
-      lastDraw = performance.now();
-      draw();
-      this.simulation?.onFramePainted?.();
+      const attempt = () => {
+        const now = performance.now();
+        if (now < nextDrawTime) {
+          this._rafTickId = requestAnimationFrame(attempt);
+          return;
+        }
+        this._rafTickId = undefined;
+        nextDrawTime = Math.max(nextDrawTime + frameInterval, now);
+        draw();
+        this.simulation?.onFramePainted?.();
+      };
+      this._rafTickId = requestAnimationFrame(attempt);
     };
   };
 

@@ -27,8 +27,6 @@ export class StaticGraphCanvas<
     return false;
   }
 
-  protected _rafTickId: number | undefined;
-
   protected override init = () => {
     if (this._initialized) return;
     this._initialized = true;
@@ -84,14 +82,6 @@ export class StaticGraphCanvas<
     >(this);
     this.fitToView();
     this.tick();
-  };
-
-  override tick = () => {
-    if (this._rafTickId != undefined) return;
-    this._rafTickId = requestAnimationFrame(() => {
-      this._rafTickId = undefined;
-      this.draw();
-    });
   };
 
   override restart = () => {};
@@ -182,10 +172,6 @@ export class StaticGraphCanvas<
 
   override destroy = () => {
     this._initialized = false;
-    if (this._rafTickId != undefined) {
-      cancelAnimationFrame(this._rafTickId);
-      this._rafTickId = undefined;
-    }
     this.clearState();
   };
 
