@@ -22,7 +22,7 @@ export function getNodeOptions(
       ...opts,
       borderColor: highlight ? HIGHLIGHT_COLOR : selected ? SELECT_COLOR : "transparent",
       borderWidth: highlight || selected ? 0.5 : 0.2,
-      textSize: opts.textSize ?? (opts.shape === "text" ? 3.5 : undefined),
+      labelSize: opts.labelSize ?? (opts.shape === "text" ? 3.5 : undefined),
       // nodeExtraDraw(node) {
       //   if (!this.context) return;
       //   this.context.strokeStyle = "aqua";

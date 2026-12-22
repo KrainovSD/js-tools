@@ -291,16 +291,15 @@ export function getDrawNode<
     nodeGroup.items.push(nodeItem);
     const labelLines = this.cachedNodeLabel[index];
     if (labelLines && labelLines.length > 0) {
+      const lineStep = labelSize + nodeOptions.labelGap;
       let y = node.y + labelSize / 3;
-      let weight = labelWeight;
       if (nodeOptions.shape == "text") {
-        y = node.y + textSize / 4 - (labelLines.length - 1) * (textSize / 2);
-        weight = textWeight;
+        y = node.y + labelSize / 4 - ((labelLines.length - 1) * lineStep) / 2;
       }
       const font = nodeFontCached
         ? (node._labelFontKey ??
-          `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`)
-        : `${nodeOptions.labelStyle} normal ${weight} ${labelSize}px ${nodeOptions.labelFont}`;
+          `${nodeOptions.labelStyle} normal ${labelWeight} ${labelSize}px ${nodeOptions.labelFont}`)
+        : `${nodeOptions.labelStyle} normal ${labelWeight} ${labelSize}px ${nodeOptions.labelFont}`;
       textBatch[font] ??= textStylePools.records.pop() ?? {};
       const fontBatch = textBatch[font];
       const labelBase =
@@ -328,7 +327,7 @@ export function getDrawNode<
         const textItem = textItemPool.pop() ?? { text: "", x: 0, y: 0 };
         textItem.text = line;
         textItem.x = node.x;
-        textItem.y = y + i * textSize + i * nodeOptions.textGap;
+        textItem.y = y + i * lineStep;
         textGroup.items.push(textItem);
       }
     }

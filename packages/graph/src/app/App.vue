@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { THEME_CONFIG, VRadio, VThemeProvider, useWatchDebug } from "@krainovsd/vue-ui";
+  import { THEME_CONFIG, VRadio, VText, VThemeProvider, useWatchDebug } from "@krainovsd/vue-ui";
   import "@krainovsd/vue-ui/styles.css";
   import { computed, ref, useTemplateRef, watch } from "vue";
   import type {
@@ -128,6 +128,7 @@
   <VThemeProvider :theme-config="THEME_CONFIG" :theme="'dark'" :font-size="14">
     <div ref="root" :class="$style.base">
       <div :class="$style.data">
+        <VText :size="'small'" :type="'secondary'"> Тип: </VText>
         <VRadio
           v-for="mode in modeArray"
           :key="mode.id"
@@ -138,6 +139,8 @@
           {{ mode.label }}
         </VRadio>
         <div :class="$style.separator" />
+
+        <VText :size="'small'" :type="'secondary'"> Данные: </VText>
         <VRadio
           v-for="data in dataArray"
           :key="data.id"

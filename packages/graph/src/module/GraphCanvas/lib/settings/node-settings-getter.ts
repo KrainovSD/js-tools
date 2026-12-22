@@ -21,7 +21,7 @@ export function nodeSettingsGetter<
     idGetter: nodeIdGetter,
     ...settings,
   };
-  if (result.smartCache && (!result.textScaleSteps || result.textScaleSteps.length === 0)) {
+  if (!result.textScaleSteps || result.textScaleSteps.length === 0) {
     const step = (result.textScaleMax - result.textScaleMin) / 9;
     const steps: number[] = [];
     for (let i = 0; i < 10; i++) {
@@ -41,9 +41,10 @@ export function nodeOptionsGetter<
 >(
   this: GraphCanvas<NodeData, LinkData>,
   node: NodeInterface<NodeData>,
+  index: number,
 ): Required<NodeOptionsInterface<NodeData, LinkData>> {
   const { textShiftY, textSize } = nodeTextSizeGetter(this.areaTransform, this.nodeSettings);
-
+  const shape = this.nodeOptionsCache[index]?.shape;
   return {
     ...NODE_OPTIONS,
     nodeDraw: null,
@@ -53,35 +54,12 @@ export function nodeOptionsGetter<
     color: color(String(node.group ?? "_DEFAULT")),
     textShiftY,
     textSize,
+    text:
+      shape === "text" || this.areaTransform.k < this.nodeSettings.textScaleMin
+        ? null
+        : (node.name ?? node.id.toString()),
+    label: shape === "text" ? (node.name ?? null) : (node.label ?? null),
   };
-}
-
-export function nodeTextGetter<
-  NodeData extends Record<string, unknown>,
-  LinkData extends Record<string, unknown>,
->(
-  this: GraphCanvas<NodeData, LinkData>,
-  node: NodeInterface<NodeData>,
-  index: number,
-): Required<string | null> {
-  const cache = this.nodeOptionsCache[index];
-  if (cache?.shape == "text") return null;
-  return this.areaTransform.k > this.nodeSettings.textScaleMin
-    ? (node.name ?? node.id.toString())
-    : null;
-}
-
-export function nodeLabelGetter<
-  NodeData extends Record<string, unknown>,
-  LinkData extends Record<string, unknown>,
->(
-  this: GraphCanvas<NodeData, LinkData>,
-  node: NodeInterface<NodeData>,
-  index: number,
-): Required<string | null> {
-  const cache = this.nodeOptionsCache[index];
-  if (cache?.shape == "text") return node.name ?? null;
-  return node.label ?? null;
 }
 
 export function nodeTextSizeGetter<
@@ -95,19 +73,30 @@ export function nodeTextSizeGetter<
   let textShiftY: number = nodeSettings.textShiftYMin;
 
   if (transform) {
-    if (transform.k >= nodeSettings.textScaleMax) {
+    let steppedK = Number.NEGATIVE_INFINITY;
+    const steps = nodeSettings.textScaleSteps;
+    if (steps && steps.length > 0) {
+      for (let i = 0; i < steps.length; i++) {
+        const step = steps[i];
+        if (step <= transform.k && step > steppedK) {
+          steppedK = step;
+        }
+      }
+    } else {
+      steppedK = transform.k;
+    }
+    if (steppedK >= nodeSettings.textScaleMax) {
       textSize = nodeSettings.textSizeMax;
       textShiftY = nodeSettings.textShiftYMax;
-    } else if (transform.k > nodeSettings.textScaleMin) {
+    } else if (steppedK > nodeSettings.textScaleMin) {
       textSize =
         nodeSettings.textSizeMin +
-        ((transform.k - nodeSettings.textScaleMin) *
+        ((steppedK - nodeSettings.textScaleMin) *
           (nodeSettings.textSizeMax - nodeSettings.textSizeMin)) /
           (nodeSettings.textScaleMax - nodeSettings.textScaleMin);
-
       textShiftY =
         nodeSettings.textShiftYMin +
-        ((transform.k - nodeSettings.textScaleMin) *
+        ((steppedK - nodeSettings.textScaleMin) *
           (nodeSettings.textShiftYMax - nodeSettings.textShiftYMin)) /
           (nodeSettings.textScaleMax - nodeSettings.textScaleMin);
     }
@@ -139,11 +128,9 @@ export function nodeRadiusGetter({
 }: NodeRadiusGetterOptions) {
   if (!radiusFlexible || !linkCount) return radiusInitial;
   const steps = linkCount / radiusLinkCountForStep;
-
   if (steps < radiusMaxLinearSteps) {
     return steps * radiusIncrementByStep + radiusInitial;
   }
-
   return (
     radiusInitial +
     radiusMaxLinearSteps * radiusIncrementByStep +

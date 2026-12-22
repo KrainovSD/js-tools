@@ -12,20 +12,14 @@ export type LinkSettingsInterface<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 > = {
-  smartCache?: boolean;
-  prettyDraw?: boolean;
+  hairline?: boolean;
+  hairlineWidth?: number;
   curve?: boolean;
   arrow?: boolean;
   arrowByHighlight?: boolean;
   particles?: boolean;
   particleCountByDistance?: number;
   particleSpeedByDistance?: number;
-  linkScaleSwitch?: number;
-  linkWidthBeforeScaleSwitch?: number;
-  linkWidthAfterScaleSwitch?: number;
-  linkColorBeforeScaleSwitch?: string;
-  linkColorAfterScaleSwitch?: string;
-
   options?:
     | LinkIterationPropsInterface<NodeData, LinkData, LinkOptionsInterface<NodeData, LinkData>>
     | LinkOptionsInterface<NodeData, LinkData>;

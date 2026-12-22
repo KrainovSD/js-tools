@@ -6,50 +6,12 @@ export function updateLinkCache<
   LinkData extends Record<string, unknown>,
 >(this: GraphCanvas<NodeData, LinkData>) {
   if (!this.context) return;
-
-  const current = this.areaTransform.k;
-  if (
-    this.linkSettings.smartCache &&
-    this._lastLinkZoomK !== undefined &&
-    this.linkOptionsCache.length > 0
-  ) {
-    const corner = this.linkSettings.linkScaleSwitch;
-    const prev = this._lastLinkZoomK;
-    this._lastLinkZoomK = current;
-    if (!((prev <= corner && current >= corner) || (prev >= corner && current <= corner))) {
-      return;
-    }
-    for (let i = 0; i < this.links.length; i++) {
-      const link = this.links[i];
-      const linkOptions = linkIterationExtractor(
-        link,
-        i,
-        this.links,
-        this,
-        this.linkSettings.options ?? {},
-        linkOptionsGetter,
-      );
-      const cache = this.linkOptionsCache[i];
-      if (cache) {
-        cache.color = linkOptions.color;
-        cache.arrowColor = linkOptions.arrowColor;
-        cache.width = linkOptions.width;
-        link._drawKeyBase = `${cache.color}|${cache.width}`;
-        link._arrowDrawKeyBase = `${cache.arrowBorderColor}|${cache.arrowBorderWidth}|${cache.arrowColor}`;
-      }
-    }
-    return;
-  }
-
-  this._lastLinkZoomK = current;
-  this.linkOptionsCache.length = 0;
-
+  const emptyCache = this.linkOptionsCache.length === 0;
   const groupMap: Record<string, number> = {};
   const groupSelfMap: Record<string, number> = {};
   for (let i = 0; i < this.links.length; i++) {
     const link = this.links[i];
-    const { sourceId, targetId } = extractLinkPointIds(link);
-
+    const cache = this.linkOptionsCache[i];
     const linkOptions = linkIterationExtractor(
       link,
       i,
@@ -59,10 +21,27 @@ export function updateLinkCache<
       linkOptionsGetter,
     );
     this.linkOptionsCache[i] = linkOptions;
-    link._drawKeyBase = `${linkOptions.color}|${linkOptions.width}`;
-    link._arrowDrawKeyBase = `${linkOptions.arrowBorderColor}|${linkOptions.arrowBorderWidth}|${linkOptions.arrowColor}`;
-    link._particleDrawKey = `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
-    if (this.linkSettings.curve) {
+    if (!cache || linkOptions.color !== cache.color || linkOptions.width !== cache.width) {
+      link._drawKeyBase = `${linkOptions.color}|${linkOptions.width}`;
+    }
+    if (
+      !cache ||
+      linkOptions.arrowColor !== cache.arrowColor ||
+      linkOptions.arrowBorderColor !== cache.arrowBorderColor ||
+      linkOptions.arrowBorderWidth !== cache.arrowBorderWidth
+    ) {
+      link._arrowDrawKeyBase = `${linkOptions.arrowBorderColor}|${linkOptions.arrowBorderWidth}|${linkOptions.arrowColor}`;
+    }
+    if (
+      !cache ||
+      linkOptions.particleColor !== cache.particleColor ||
+      linkOptions.particleBorderColor !== cache.particleBorderColor ||
+      linkOptions.particleBorderWidth !== cache.particleBorderWidth
+    ) {
+      link._particleDrawKey = `${linkOptions.particleBorderColor}|${linkOptions.particleBorderWidth}|${linkOptions.particleColor}`;
+    }
+    if (this.linkSettings.curve && emptyCache) {
+      const { sourceId, targetId } = extractLinkPointIds(link);
       const id = `${targetId}${sourceId}`;
       if (sourceId === targetId) {
         groupSelfMap[id] ??= 0;
@@ -78,7 +57,7 @@ export function updateLinkCache<
       link._self = false;
     }
   }
-  if (this.linkSettings.curve) {
+  if (this.linkSettings.curve && emptyCache) {
     for (const link of this.links) {
       const { sourceId, targetId } = extractLinkPointIds(link);
       const id = `${targetId}${sourceId}`;

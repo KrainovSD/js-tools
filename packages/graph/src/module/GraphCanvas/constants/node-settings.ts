@@ -4,7 +4,6 @@ export const NODE_SETTINGS: Omit<
   Required<NodeSettingsInterface<Record<string, unknown>, Record<string, unknown>>>,
   "options" | "idGetter" | "text" | "label"
 > = {
-  smartCache: true,
   textScaleSteps: [],
   nodeRadiusFlexible: true,
   nodeRadiusLinkCountForStep: 5,
@@ -38,6 +37,7 @@ export const NODE_OPTIONS: Omit<
   | "nodeExtraDraw"
   | "textDraw"
   | "textExtraDraw"
+  | "label"
 > = {
   shape: "circle",
   height: 10,

@@ -242,11 +242,7 @@ export function getDrawLink<
     let linkDistance = 0;
     const isHasArrow = this.linkSettings.arrow && arrowAlpha > 0;
     if (!this.linkSettings.curve) {
-      if (
-        this.linkSettings.prettyDraw ||
-        (this.linkSettings.arrow && arrowAlpha > 0) ||
-        (this.particles && (currentNodeHighlighted || currentLinkHighlighted))
-      ) {
+      if (this.highlightedNode || this.highlightedLink) {
         const position = calculateLinkPositionByNode(
           xStart,
           yStart,

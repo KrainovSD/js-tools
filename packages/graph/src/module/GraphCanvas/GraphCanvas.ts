@@ -103,8 +103,6 @@ export class GraphCanvas<
   protected _highlightDelta: number = 0;
   protected _highlightDuration: number = 0;
   protected selectionAbortController: AbortController | undefined;
-  protected _lastNodeZoomK: number | undefined;
-  protected _lastLinkZoomK: number | undefined;
   protected _zoomAnimating: boolean = false;
   protected _zoomAnimationRafId: number | undefined;
   protected _debouncedDrawId: NodeJS.Timeout | undefined;

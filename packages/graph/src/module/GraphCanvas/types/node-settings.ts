@@ -6,7 +6,6 @@ export type NodeSettingsInterface<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 > = {
-  smartCache?: boolean;
   textScaleSteps?: number[];
   nodeRadiusFlexible?: boolean;
   nodeRadiusLinkCountForStep?: number;
@@ -31,15 +30,13 @@ export type NodeSettingsInterface<
   options?:
     | NodeIterationPropsInterface<NodeData, LinkData, NodeOptionsInterface<NodeData, LinkData>>
     | NodeOptionsInterface<NodeData, LinkData>;
-  text?: NodeIterationPropsInterface<NodeData, LinkData, string | null> | string | null;
-  label?: NodeIterationPropsInterface<NodeData, LinkData, string | null> | string | null;
 };
 
 export type GraphNodeSettingsInterface<
   NodeData extends Record<string, unknown>,
   LinkData extends Record<string, unknown>,
 > = Required<Omit<NodeSettingsInterface<NodeData, LinkData>, "options" | "label" | "text">> &
-  Pick<NodeSettingsInterface<NodeData, LinkData>, "options" | "label" | "text">;
+  Pick<NodeSettingsInterface<NodeData, LinkData>, "options">;
 
 export type NodeOptionsInterface<
   NodeData extends Record<string, unknown>,
@@ -89,6 +86,7 @@ export type NodeOptionsNodeInterface = {
   borderWidth?: number;
 };
 export type NodeOptionsTextInterface = {
+  text?: string | null;
   textColor?: string;
   textSize?: number;
   textAlpha?: number;
@@ -102,6 +100,7 @@ export type NodeOptionsTextInterface = {
   textStyle?: TextStyleEnum;
 };
 export type NodeOptionsLabelInterface = {
+  label?: string | null;
   labelAlpha?: number;
   labelYPadding?: number;
   labelXPadding?: number;

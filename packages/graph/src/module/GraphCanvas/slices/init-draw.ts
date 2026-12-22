@@ -259,7 +259,13 @@ export function initDraw<
         drawParticles.call(this, this.links[index], index, now);
       }
     }
-    paintLinkBatch(this.context, linkBatch);
+    paintLinkBatch(
+      this.context,
+      linkBatch,
+      this.linkSettings.hairline
+        ? this.linkSettings.hairlineWidth / (k * this.dpi)
+        : Number.POSITIVE_INFINITY,
+    );
     paintParticleBatch(this.context, particleBatch);
     paintArrowBatch(this.context, arrowBatch);
     paintNodeBatch(this.context, nodeBatch, this.nodeSettings.textNodeDebug);
@@ -289,14 +295,18 @@ export function initDraw<
   return draw.bind(this);
 }
 
-function paintLinkBatch(context: CanvasRenderingContext2D, batch: LinkDrawStyleGroups) {
+function paintLinkBatch(
+  context: CanvasRenderingContext2D,
+  batch: LinkDrawStyleGroups,
+  hairlineWidth: number,
+) {
   // eslint-disable-next-line guard-for-in
   for (const base in batch) {
     for (const group of batch[base].values()) {
       context.beginPath();
       context.globalAlpha = group.alpha;
       context.strokeStyle = group.color;
-      context.lineWidth = group.width;
+      context.lineWidth = Math.min(group.width, hairlineWidth);
       context.setLineDash(EMPTY_DASH);
       const items = group.items;
       for (let j = 0; j < items.length; j++) {
