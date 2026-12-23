@@ -1,7 +1,15 @@
 <script setup lang="ts">
-  import { THEME_CONFIG, VRadio, VText, VThemeProvider, useWatchDebug } from "@krainovsd/vue-ui";
+  import { VUploadOutlined } from "@krainovsd/vue-icons";
+  import {
+    THEME_CONFIG,
+    VFileDrop,
+    VRadio,
+    VText,
+    VThemeProvider,
+    useWatchDebug,
+  } from "@krainovsd/vue-ui";
   import "@krainovsd/vue-ui/styles.css";
-  import { computed, ref, useTemplateRef, watch } from "vue";
+  import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
   import type {
     ForceSettingsInterface,
     GraphCanvas,
@@ -18,8 +26,9 @@
   import ToolPanel from "./components/ToolPanel.vue";
   import { DEFAULT_SETTINGS } from "./constants";
   import "./global.scss";
+  import { prepareData } from "./lib";
   import { customMock, d3Mock, infraMock, stressMock } from "./mock";
-  import type { GraphMode, LinkData, Node, NodeData } from "./types";
+  import type { Graph as GraphData, GraphMode, LinkData, Node, NodeData } from "./types";
 
   const dataArray: {
     id: number;
@@ -32,15 +41,37 @@
     { data: customMock, id: 4, label: "Кастомный" },
   ];
   const dataRef = ref(1);
-  const graphData = computed(() => dataArray.find((d) => d.id === dataRef.value)?.data);
+  const uploadedGraph = shallowRef<GraphData | null>(null);
+  const hasDrag = ref(false);
+  const dragController = new AbortController();
+
+  const graphData = computed(
+    () => uploadedGraph.value ?? dataArray.find((d) => d.id === dataRef.value)?.data,
+  );
   const selectedNode = ref<Node | null>(null);
 
-  useWatchDebug(
-    () => ({ nodes: graphData.value?.nodes?.length, links: graphData.value?.links?.length }),
-    {
-      caption: "data",
-    },
-  );
+  async function importGraph(file: File) {
+    try {
+      const parsed = JSON.parse(await file.text()) as Partial<GraphData>;
+      if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.links)) {
+        console.error("Ожидается JSON вида { nodes: [...], links: [...] }");
+        return;
+      }
+      selectedNode.value = null;
+      uploadedGraph.value = prepareData({ nodes: parsed.nodes, links: parsed.links }, undefined);
+      dataRef.value = 0;
+    } catch (error) {
+      console.error("Не удалось разобрать JSON графа", error);
+    }
+  }
+
+  function onDropImport(files: File[]) {
+    hasDrag.value = false;
+    const file = files[0];
+    if (file != undefined) {
+      void importGraph(file);
+    }
+  }
 
   const modeArray: { id: GraphMode; label: string }[] = [
     { id: "custom", label: "Custom" },
@@ -128,11 +159,49 @@
     nodeOptions.value = DEFAULT_SETTINGS.nodeOptions;
     linkOptions.value = DEFAULT_SETTINGS.linkOptions;
   }
+
+  onMounted(() => {
+    window.addEventListener(
+      "dragenter",
+      () => {
+        hasDrag.value = true;
+      },
+      { signal: dragController.signal },
+    );
+  });
+
+  onUnmounted(() => {
+    dragController.abort();
+  });
+
+  watch(dataRef, (data) => {
+    if (data !== 0) {
+      uploadedGraph.value = null;
+    }
+  });
+
+  useWatchDebug(
+    () => ({ nodes: graphData.value?.nodes?.length, links: graphData.value?.links?.length }),
+    {
+      caption: "data",
+    },
+  );
 </script>
 
 <template>
   <VThemeProvider :theme-config="THEME_CONFIG" :theme="'dark'" :font-size="14">
     <div ref="root" :class="$style.base">
+      <VFileDrop
+        :class="[$style.fileDrop, hasDrag && $style.fileDrop_active]"
+        @leave="hasDrag = false"
+        @upload="onDropImport"
+      >
+        <template #over>
+          <div :class="$style.mask">
+            <VUploadOutlined />
+          </div>
+        </template>
+      </VFileDrop>
       <div :class="$style.data">
         <VText :size="'small'" :type="'secondary'"> Тип: </VText>
         <VRadio
@@ -216,6 +285,29 @@
     height: 1px;
     background-color: var(--ksd-border-color);
     margin: var(--ksd-padding-xxs) 0;
+  }
+
+  .mask {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    background: var(--ksd-bg-mask-color);
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    font-size: 50px;
+    color: var(--ksd-accent-color);
+  }
+
+  .fileDrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+
+    &_active {
+      pointer-events: all;
+    }
   }
 
   .stats {

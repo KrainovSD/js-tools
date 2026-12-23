@@ -1,4 +1,4 @@
-import type { LinkInterface, NodeInterface } from "@/module/GraphCanvas";
+import type { LinkInterface, NodeInterface, NodeShape } from "@/module/GraphCanvas";
 import type { GraphSettingsInputInterface } from "@/types";
 import type {
   ForceSettingsInterface,
@@ -14,9 +14,39 @@ export type NodeData = {
   image?: string;
   text?: unknown;
   collapsed?: boolean;
+  label?: string;
+  shape?: NodeShape;
+  alpha?: number;
+  color?: string;
+  size?: number;
+  width?: number;
+  height?: number;
+  radius?: number;
+  borderColor?: string;
+  borderWidth?: number;
+  textColor?: string;
+  textSize?: number;
+  textWidth?: number;
+  textShiftX?: number;
+  textShiftY?: number;
+  labelColor?: string;
+  labelSize?: number;
 };
 export type LinkData = {
   id?: string;
+  alpha?: number;
+  color?: string;
+  width?: number;
+  arrowAlpha?: number;
+  arrowColor?: string;
+  arrowSize?: number;
+  arrowBorderColor?: string;
+  arrowBorderWidth?: number;
+  particleAlpha?: number;
+  particleColor?: string;
+  particleRadius?: number;
+  particleBorderWidth?: number;
+  particleBorderColor?: string;
 };
 export type GraphMode = "custom" | "performance" | "static";
 

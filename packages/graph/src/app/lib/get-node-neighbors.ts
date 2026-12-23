@@ -4,13 +4,16 @@ import type { LinkData, NodeData } from "../types";
 
 export function prepareData(
   data: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links">,
+  label = "+5",
 ) {
   const links = cloneDeep(data.links);
   const nodes = cloneDeep(data.nodes);
 
-  nodes.forEach((node) => {
-    node.label = "+5";
-  });
+  if (label != undefined) {
+    nodes.forEach((node) => {
+      node.label = label;
+    });
+  }
 
   prepareGraph({
     neighbors: true,
