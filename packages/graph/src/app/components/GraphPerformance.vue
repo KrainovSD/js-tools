@@ -2,7 +2,6 @@
   import { computed, ref, shallowRef, toRaw, useTemplateRef, watch } from "vue";
   import { GraphCanvas } from "@/module/GraphCanvas";
   import { PERFORMANCE_SETTINGS } from "../constants";
-  import { prepareData } from "../lib";
   import type { Graph, Link, LinkData, Node, NodeData } from "../types";
 
   type Props = {
@@ -14,9 +13,10 @@
   const graphController = shallowRef<GraphCanvas<NodeData, LinkData> | undefined>(undefined);
   const selectedNode = defineModel<Node | null>("selectedNode", { default: null });
   const selectedLink = defineModel<string | null>("selectedLink", { default: null });
-  const checkedGraph = computed(() =>
-    prepareData({ nodes: props.graph.nodes, links: props.graph.links }),
-  );
+  const checkedGraph = computed(() => ({
+    nodes: props.graph.nodes,
+    links: props.graph.links,
+  }));
   const avgFps = ref(0);
   const avgDraw = ref(0);
   const avgSim = ref(0);

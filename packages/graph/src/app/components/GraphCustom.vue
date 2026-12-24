@@ -21,7 +21,7 @@
     extractLinkPointIds,
   } from "@/module/GraphCanvas";
   import { DEFAULT_SETTINGS } from "../constants";
-  import { getLinkOptions, getNodeOptions, prepareData, useRawSettings } from "../lib";
+  import { getLinkOptions, getNodeOptions, useRawSettings } from "../lib";
   import type { Graph, Link, LinkData, Node, NodeData } from "../types";
 
   type Props = {
@@ -40,9 +40,10 @@
   const selectedNode = defineModel<Node | null>("selectedNode", { default: null });
   const selectedNodes = defineModel<Node[]>("selectedNodes", { default: [] });
   const selectedLink = defineModel<string | null>("selectedLink", { default: null });
-  const checkedGraph = computed(() =>
-    prepareData({ nodes: props.graph.nodes, links: props.graph.links }),
-  );
+  const checkedGraph = computed(() => ({
+    nodes: props.graph.nodes,
+    links: props.graph.links,
+  }));
 
   const rawForceSettings = useRawSettings(() => props.forceSettings);
   const rawHighlightSettings = useRawSettings(() => props.highlightSettings);

@@ -5,13 +5,16 @@ import * as d3MockIncorrect from "./d3-mock.json";
 import * as infraMockIncorrect from "./infra.json";
 import * as stressMockIncorrect from "./stress-mock.json";
 
-export const d3Mock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
+export const d3Mock: Pick<
+  GraphCanvasInterface<NodeData, LinkData>,
+  "nodes" | "links"
+> = prepareData({
   links: d3MockIncorrect.links.map((link) => ({ ...link })),
   nodes: d3MockIncorrect.nodes.map<NodeInterface<NodeData>>((node, index) => ({
     ...node,
     name: `${node.group} ${index}`,
   })),
-};
+});
 
 // export const d3Mock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
 //   links: [],
@@ -28,7 +31,10 @@ export const d3Mock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "l
 //   ],
 // };
 
-export const stressMock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
+export const stressMock: Pick<
+  GraphCanvasInterface<NodeData, LinkData>,
+  "nodes" | "links"
+> = prepareData({
   links: stressMockIncorrect.links.map((link, index) => ({
     index,
     source: link._from,
@@ -41,19 +47,18 @@ export const stressMock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" 
     x: node.x,
     y: node.y,
   })),
-};
+});
 
-export const infraMock: Pick<GraphCanvasInterface<NodeData, LinkData>, "nodes" | "links"> = {
+export const infraMock: Pick<
+  GraphCanvasInterface<NodeData, LinkData>,
+  "nodes" | "links"
+> = prepareData({
   nodes: infraMockIncorrect.nodes.map<NodeInterface<NodeData>>((node, index) => ({
     id: node.id,
     group: node.group,
     name: `${index} node`,
   })),
   links: infraMockIncorrect.edges.map((edge) => ({ source: edge.source, target: edge.target })),
-};
-
-prepareData(d3Mock);
-prepareData(stressMock);
-prepareData(infraMock);
+});
 
 export * from "./custom-mock";

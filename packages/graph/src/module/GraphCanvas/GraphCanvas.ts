@@ -617,8 +617,11 @@ export class GraphCanvas<
         }
         this._rafTickId = undefined;
         nextDrawTime = Math.max(nextDrawTime + frameInterval, now);
-        draw();
-        this.simulation?.onFramePainted?.();
+        try {
+          draw();
+        } finally {
+          this.simulation?.onFramePainted?.();
+        }
       };
       this._rafTickId = requestAnimationFrame(attempt);
     };

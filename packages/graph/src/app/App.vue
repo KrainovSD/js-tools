@@ -58,7 +58,10 @@
         return;
       }
       selectedNode.value = null;
-      uploadedGraph.value = prepareData({ nodes: parsed.nodes, links: parsed.links }, undefined);
+      uploadedGraph.value = prepareData(
+        { nodes: parsed.nodes, links: parsed.links },
+        { clone: false, label: undefined },
+      );
       dataRef.value = 0;
     } catch (error) {
       console.error("Не удалось разобрать JSON графа", error);

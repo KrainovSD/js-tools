@@ -160,6 +160,8 @@ export class WorkerSimulation<
   }
 
   init(args: SimulationInitArgs<NodeData, LinkData>) {
+    const linkPairs = buildLinkPairs(args.nodes, args.links, args.idGetter);
+    const xy = this.buildNodeXYFxFy(args.nodes);
     this.nodes = args.nodes;
     this.nodeCount = args.nodes.length;
     this.nodeIndexes.clear();
@@ -171,8 +173,6 @@ export class WorkerSimulation<
     this.alphaValue = args.alpha ?? 0;
     this.inited = true;
     this.generation += 1;
-    const xy = this.buildNodeXYFxFy(args.nodes);
-    const linkPairs = buildLinkPairs(args.nodes, args.links, args.idGetter);
     this.post(
       {
         type: "init",
@@ -195,8 +195,8 @@ export class WorkerSimulation<
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
       if (!node) continue;
-      xy[i * 4] = node.x ?? 0;
-      xy[i * 4 + 1] = node.y ?? 0;
+      xy[i * 4] = node.x ?? Number.NaN;
+      xy[i * 4 + 1] = node.y ?? Number.NaN;
       xy[i * 4 + 2] = node.fx ?? Number.NaN;
       xy[i * 4 + 3] = node.fy ?? Number.NaN;
     }

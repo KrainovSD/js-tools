@@ -11,7 +11,7 @@
   } from "vue";
   import { GRAPH_CACHE_TYPE, StaticGraphCanvas } from "@/module/GraphCanvas";
   import { PERFORMANCE_SETTINGS } from "../constants";
-  import { getLinkOptions, getNodeOptions, prepareData } from "../lib";
+  import { getLinkOptions, getNodeOptions } from "../lib";
   import type { Graph, Link, LinkData, Node, NodeData } from "../types";
 
   type Props = {
@@ -23,9 +23,10 @@
   const graphController = shallowRef<StaticGraphCanvas<NodeData, LinkData> | undefined>(undefined);
   const selectedNode = defineModel<Node | null>("selectedNode", { default: null });
   const selectedLink = defineModel<string | null>("selectedLink", { default: null });
-  const checkedGraph = computed(() =>
-    prepareData({ nodes: props.graph.nodes, links: props.graph.links }),
-  );
+  const checkedGraph = computed(() => ({
+    nodes: props.graph.nodes,
+    links: props.graph.links,
+  }));
   const avgFps = ref(0);
   const avgDraw = ref(0);
 

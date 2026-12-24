@@ -23,6 +23,9 @@ type WorkerLink = {
   target: number | WorkerNode;
 };
 
+const INITIAL_RADIUS = 10;
+const INITIAL_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
 class D3WorkerSimulationEngine implements GraphSimulationWorkerEngine {
   private simulation: Simulation<WorkerNode, WorkerLink> | undefined;
   private linkForce: ForceLink<WorkerNode, WorkerLink> | undefined;
@@ -34,14 +37,30 @@ class D3WorkerSimulationEngine implements GraphSimulationWorkerEngine {
     for (let i = 0; i < nodeCount; i++) {
       const rawFx = message.xy[i * 4 + 2];
       const rawFy = message.xy[i * 4 + 3];
+      const fx = rawFx == undefined || Number.isNaN(rawFx) ? null : rawFx;
+      const fy = rawFy == undefined || Number.isNaN(rawFy) ? null : rawFy;
+      let x = message.xy[i * 4] ?? 0;
+      let y = message.xy[i * 4 + 1] ?? 0;
+      if (fx != undefined) {
+        x = fx;
+      }
+      if (fy != undefined) {
+        y = fy;
+      }
+      if (Number.isNaN(x) || Number.isNaN(y)) {
+        const radius = INITIAL_RADIUS * Math.sqrt(0.5 + i);
+        const angle = i * INITIAL_ANGLE;
+        x = radius * Math.cos(angle);
+        y = radius * Math.sin(angle);
+      }
       this.nodes[i] = {
         index: i,
-        x: message.xy[i * 4] ?? 0,
-        y: message.xy[i * 4 + 1] ?? 0,
+        x,
+        y,
         vx: 0,
         vy: 0,
-        fx: rawFx == undefined || Number.isNaN(rawFx) ? null : rawFx,
-        fy: rawFy == undefined || Number.isNaN(rawFy) ? null : rawFy,
+        fx,
+        fy,
       };
     }
     const linkCount = message.links.length / 2;

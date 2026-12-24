@@ -45,7 +45,7 @@ export class MainSimulation<
     this.scheduler.stopTicker();
     this.scheduler.maxFps = args.maxFps;
     this.simulation.nodes(args.nodes);
-    this.linkForce.links(args.links).id(args.idGetter);
+    this.linkForce.id(args.idGetter).links(args.links);
     if (args.alpha != undefined) {
       this.simulation.alpha(args.alpha);
     }

@@ -6,8 +6,6 @@ import type {
   WorkerSimulationMessage,
 } from "./simulations.model";
 
-const BUFFER_WAIT_TIMEOUT_MS = 250;
-
 type EmitType = "tick" | "end" | "precomputed";
 
 type DeferredEmit = { type: EmitType; tickMs?: number; gen: number };
@@ -146,6 +144,8 @@ export class SimulationWorkerHost {
       await this.emitPositions("tick", this.generation, tickMs);
       if (this.engine.alpha() < this.engine.alphaMin()) {
         await this.emitPositions("end", this.generation);
+        this.scheduler.stopTicker();
+        this.scheduler.resetTicker();
       }
     } catch (error) {
       this.scheduler.stopTicker();
@@ -206,21 +206,7 @@ export class SimulationWorkerHost {
       return Promise.resolve(this.resolveBuffer(null, nodeCount * 2));
     }
     return new Promise((resolve) => {
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        this.bufferWait = undefined;
-        resolve(this.resolveBuffer(null, this.nodeCount * 2));
-      }, BUFFER_WAIT_TIMEOUT_MS);
       this.bufferWait = (buffer: Float64Array) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        clearTimeout(timer);
         this.bufferWait = undefined;
         resolve(this.resolveBuffer(buffer, this.nodeCount * 2));
       };

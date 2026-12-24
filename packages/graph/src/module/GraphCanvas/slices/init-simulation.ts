@@ -16,13 +16,13 @@ export function initSimulation<
     const onTick = (tickMs: number) => {
       this._batchesDirty = true;
       this._nodeIndexDirty = true;
+      this.draw();
       tickStats.push(tickMs);
       const avgTickMs = Math.round(tickStats.avg * 100) / 100;
       if (avgTickMs !== emittedTick) {
         emittedTick = avgTickMs;
         this.listeners.onAvgSimulationChange?.(avgTickMs);
       }
-      this.draw();
     };
     const onEnd = () => {
       this.listeners.onSimulationEnd?.call?.(this);
