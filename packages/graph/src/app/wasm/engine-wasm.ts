@@ -397,7 +397,7 @@ const PARAM_FIELDS: FieldDesc[] = [
 
 const PARAM_FIELD_COUNT = PARAM_FIELDS.length;
 
-type DerivedArrays = {
+export type DerivedArrays = {
   linkDistances: Float64Array;
   linkStrengths: Float64Array;
   linkBias: Float64Array;
@@ -418,7 +418,7 @@ function toArrayValue(value: ForceConfigValue, n: number): Float64Array {
   return value;
 }
 
-function computeDerived(
+export function computeDerived(
   config: ForceConfig,
   n: number,
   m: number,
@@ -459,7 +459,7 @@ function computeDerived(
   };
 }
 
-type InitState = {
+export type InitState = {
   n: number;
   x: Float64Array;
   y: Float64Array;
@@ -469,7 +469,7 @@ type InitState = {
   fy: Float64Array;
 };
 
-function initializeStatePositions(state: InitState): void {
+export function initializeStatePositions(state: InitState): void {
   for (let i = 0; i < state.n; ++i) {
     if (!Number.isNaN(state.fx[i])) state.x[i] = state.fx[i];
     if (!Number.isNaN(state.fy[i])) state.y[i] = state.fy[i];
